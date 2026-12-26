@@ -1,0 +1,597 @@
+/* packages/design-system/src/tokens.css
+ * Muji Stationery Desk (Light) & Comfy Night Desk (Dark) design tokens.
+ * Strict anti-slop geometry: 0px-4px rectilinear corners, 1px solid hairlines,
+ * zero glassmorphism, zero gradients on UI chrome, zero sparkle icons.
+ */
+
+:root,
+[data-theme="muji-light"] {
+  /* Workspace & Chrome Surfaces ("Muji Stationery Desk") */
+  --cia-bg-desk: #F4F1EA;            /* Warm unbleached paper stone workspace */
+  --cia-bg-surface: #FAF9F6;         /* Clean ivory rail, drawer, card & default sheet */
+  --cia-bg-surface-subtle: #EFECE4;  /* Pressed/active rectilinear control fill */
+  --cia-bg-surface-elevated: #FCFBF8;/* Popover / Cover Studio modal surface */
+
+  /* Hairline Borders & Dividers (Always 1px solid) */
+  --cia-border-hairline: #DFDBD2;    /* Primary 1px warm hairline */
+  --cia-border-strong: #C8C2B6;      /* Active input / table outer frame / paper edge */
+  --cia-border-focus: #9E3B33;       /* Keyboard & active tool 1px crimson indicator */
+
+  /* Typography & Iconography */
+  --cia-text-primary: #23211E;       /* Deep sumi charcoal UI & default ink */
+  --cia-text-secondary: #524E47;     /* Secondary labels & drawer body */
+  --cia-text-muted: #767168;         /* Muted stone metadata, timestamps, page counts */
+  --cia-accent-crimson: #9E3B33;     /* Sparing Muji crimson stamp accent */
+  --cia-accent-crimson-tint: #F5EAE8;/* Subtle active selection background */
+  --cia-status-ok: #4A6B53;          /* Muted sage sync indicator */
+  --cia-status-warn: #9C6B30;        /* Warm ochre offline indicator */
+
+  /* Physical Paper Stocks (Light Mode Default) */
+  --cia-paper-ivory: #FAF9F6;
+  --cia-paper-cotton: #F5F1E6;
+  --cia-paper-kraft: #DFD3BE;
+  --cia-paper-rule-line: #E2DDD3;    /* Crisp 0.5pt ruled/grid/dot template pigment */
+  --cia-paper-cornell-cue: #D5CFC3;  /* Cornell left cue column & summary rule */
+
+  /* Stepped paper-block rim tones (light desk) */
+  --cia-rim-1: #EAE6DC;
+  --cia-rim-2: #DED9CE;
+  --cia-rim-3: #CFC9BC;
+
+  /* Typography families (self-hosted WOFF2 ready with local system fallbacks) */
+  --cia-font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  --cia-font-serif: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  --cia-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Strict Anti-Slop Radii & Shadows */
+  --cia-radius-none: 0px;
+  --cia-radius-xs: 2px;              /* Paper corners, sticky tabs, swatches, badges */
+  --cia-radius-sm: 3px;              /* Buttons, inputs, contextual lasso bar */
+  --cia-radius-md: 4px;              /* Modal panels, notebook cover outer corners */
+  --cia-shadow-sheet: 0 1px 3px rgba(35, 33, 30, 0.06), 0 4px 12px rgba(35, 33, 30, 0.04);
+  --cia-shadow-cover: 0 2px 5px rgba(35, 33, 30, 0.08), 0 8px 20px rgba(35, 33, 30, 0.05);
+  --cia-scrim: rgba(35, 33, 30, 0.36);
+
+  color-scheme: light;
+}
+
+[data-theme="night-desk"] {
+  /* Workspace & Chrome Surfaces ("Comfy Night Desk" — low-contrast warm charcoal) */
+  --cia-bg-desk: #171614;            /* Deep warm desk slate (zero harsh #000000) */
+  --cia-bg-surface: #201E1B;         /* Quiet warm charcoal rail & drawer chrome */
+  --cia-bg-surface-subtle: #2A2723;  /* Active tool / hover rectilinear state */
+  --cia-bg-surface-elevated: #262420;/* Contextual bar / Cover Studio surface */
+
+  /* Hairline Borders */
+  --cia-border-hairline: #33302B;
+  --cia-border-strong: #46423B;
+  --cia-border-focus: #C25950;
+
+  /* Typography & Accents (Calibrated warm low-glare luminance) */
+  --cia-text-primary: #E6E2D8;       /* Warm parchment chalk */
+  --cia-text-secondary: #B8B2A6;
+  --cia-text-muted: #8E887D;
+  --cia-accent-crimson: #C25950;     /* Softened night terracotta-crimson */
+  --cia-accent-crimson-tint: #332220;
+  --cia-status-ok: #6D9477;
+  --cia-status-warn: #C49358;
+
+  /* Night Paper Stocks */
+  --cia-paper-night-slate: #1F1E1C;  /* Default Night Desk study sheet */
+  --cia-paper-night-espresso: #241F1B;/* Extra-warm late-night reading stock */
+  --cia-paper-rule-line: #302D28;
+  --cia-paper-cornell-cue: #3B3730;
+
+  /* Stepped paper-block rim tones (night desk) */
+  --cia-rim-1: #2E2B26;
+  --cia-rim-2: #26231F;
+  --cia-rim-3: #1E1C19;
+
+  --cia-shadow-sheet: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --cia-shadow-cover: 0 3px 10px rgba(0, 0, 0, 0.36);
+  --cia-scrim: rgba(10, 9, 8, 0.62);
+
+  color-scheme: dark;
+}
+
+/* Base stationery reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--cia-bg-desk);
+  color: var(--cia-text-primary);
+  font-family: var(--cia-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.cia-theme-root {
+  min-height: 100vh;
+  background-color: var(--cia-bg-desk);
+  color: var(--cia-text-primary);
+  font-family: var(--cia-font-sans);
+}
+
+/* Typography utilities */
+.cia-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cia-serif {
+  font-family: var(--cia-font-serif);
+}
+
+.cia-mono {
+  font-family: var(--cia-font-mono);
+}
+
+/* Rectilinear focus ring */
+.cia-focus-ring:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 1px solid var(--cia-border-focus);
+  outline-offset: 1px;
+}
+
+/* Rectilinear calm scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cia-border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--cia-border-strong);
+  border-radius: var(--cia-radius-none);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cia-text-muted);
+}
+
+/* Primitives */
+.cia-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--cia-radius-sm);
+  border: 1px solid var(--cia-border-hairline);
+  background-color: var(--cia-bg-surface);
+  color: var(--cia-text-primary);
+  font-family: var(--cia-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cia-btn:hover:not(:disabled) {
+  background-color: var(--cia-bg-surface-subtle);
+  border-color: var(--cia-border-strong);
+}
+
+.cia-btn:active:not(:disabled) {
+  background-color: var(--cia-border-hairline);
+}
+
+.cia-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.cia-btn--sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 4px;
+}
+
+.cia-btn--icon {
+  width: 28px;
+  padding: 0;
+}
+
+.cia-btn--sm.cia-btn--icon {
+  width: 24px;
+  padding: 0;
+}
+
+.cia-btn--primary {
+  background-color: var(--cia-accent-crimson);
+  border-color: var(--cia-accent-crimson);
+  color: #FAF9F6;
+}
+
+.cia-btn--primary:hover:not(:disabled) {
+  background-color: #88322B;
+  border-color: #88322B;
+}
+
+[data-theme="night-desk"] .cia-btn--primary:hover:not(:disabled) {
+  background-color: #B24C44;
+  border-color: #B24C44;
+}
+
+.cia-btn--secondary {
+  background-color: var(--cia-bg-surface);
+  border-color: var(--cia-border-strong);
+  color: var(--cia-text-primary);
+}
+
+.cia-btn--ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--cia-text-secondary);
+}
+
+.cia-btn--ghost:hover:not(:disabled) {
+  background-color: var(--cia-bg-surface-subtle);
+  border-color: transparent;
+  color: var(--cia-text-primary);
+}
+
+.cia-btn--danger {
+  background-color: var(--cia-bg-surface);
+  border-color: var(--cia-accent-crimson);
+  color: var(--cia-accent-crimson);
+}
+
+.cia-btn--danger:hover:not(:disabled) {
+  background-color: var(--cia-accent-crimson-tint);
+  border-color: var(--cia-accent-crimson);
+}
+
+.cia-btn[data-active="true"] {
+  background-color: var(--cia-accent-crimson-tint);
+  border-color: var(--cia-accent-crimson);
+  color: var(--cia-accent-crimson);
+}
+
+/* Docked Rail (0px rectilinear) */
+.cia-rail {
+  background-color: var(--cia-bg-surface);
+  color: var(--cia-text-primary);
+  border-radius: var(--cia-radius-none);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.cia-rail--left {
+  border-right: 1px solid var(--cia-border-hairline);
+}
+
+.cia-rail--right {
+  border-left: 1px solid var(--cia-border-hairline);
+}
+
+.cia-rail--top {
+  flex-direction: row;
+  align-items: center;
+  border-bottom: 1px solid var(--cia-border-hairline);
+}
+
+/* Drawer */
+.cia-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  background-color: var(--cia-scrim);
+  z-index: 60;
+  display: flex;
+}
+
+.cia-drawer-scrim--right {
+  justify-content: flex-end;
+}
+
+.cia-drawer-scrim--left {
+  justify-content: flex-start;
+}
+
+.cia-drawer {
+  height: 100%;
+  max-width: 100vw;
+  background-color: var(--cia-bg-surface);
+  color: var(--cia-text-primary);
+  border-radius: var(--cia-radius-none);
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--cia-shadow-sheet);
+}
+
+.cia-drawer--right {
+  border-left: 1px solid var(--cia-border-strong);
+}
+
+.cia-drawer--left {
+  border-right: 1px solid var(--cia-border-strong);
+}
+
+.cia-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--cia-border-hairline);
+}
+
+.cia-drawer__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cia-text-primary);
+}
+
+.cia-drawer__body {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+}
+
+.cia-drawer__footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--cia-border-hairline);
+  background-color: var(--cia-bg-surface-subtle);
+}
+
+/* TabStrip (1px crimson bottom underline active indicator) */
+.cia-tabstrip {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border-bottom: 1px solid var(--cia-border-hairline);
+  overflow-x: auto;
+}
+
+.cia-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--cia-radius-none);
+  background: transparent;
+  color: var(--cia-text-secondary);
+  font-family: var(--cia-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.cia-tab:hover:not(:disabled) {
+  color: var(--cia-text-primary);
+}
+
+.cia-tab--sm {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.cia-tab[aria-selected="true"] {
+  color: var(--cia-text-primary);
+  border-bottom-color: var(--cia-accent-crimson);
+  font-weight: 600;
+}
+
+.cia-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cia-tab__count {
+  color: var(--cia-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.cia-tab[aria-selected="true"] .cia-tab__count {
+  color: var(--cia-accent-crimson);
+}
+
+/* Badge */
+.cia-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--cia-radius-xs);
+  border: 1px solid var(--cia-border-hairline);
+  background-color: var(--cia-bg-surface-subtle);
+  color: var(--cia-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cia-badge--crimson {
+  background-color: var(--cia-accent-crimson-tint);
+  border-color: var(--cia-accent-crimson);
+  color: var(--cia-accent-crimson);
+}
+
+.cia-badge--ok {
+  border-color: var(--cia-status-ok);
+  color: var(--cia-status-ok);
+  background-color: var(--cia-bg-surface);
+}
+
+.cia-badge--warn {
+  border-color: var(--cia-status-warn);
+  color: var(--cia-status-warn);
+  background-color: var(--cia-bg-surface);
+}
+
+/* Input & Select */
+.cia-input,
+.cia-select {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: var(--cia-radius-sm);
+  border: 1px solid var(--cia-border-hairline);
+  background-color: var(--cia-bg-surface);
+  color: var(--cia-text-primary);
+  font-family: var(--cia-font-sans);
+  font-size: 12px;
+  line-height: 1.2;
+  width: 100%;
+  transition: border-color 120ms ease;
+}
+
+.cia-input::placeholder {
+  color: var(--cia-text-muted);
+}
+
+.cia-input:hover:not(:disabled),
+.cia-select:hover:not(:disabled) {
+  border-color: var(--cia-border-strong);
+}
+
+.cia-input:focus,
+.cia-select:focus {
+  outline: none;
+  border-color: var(--cia-border-focus);
+}
+
+.cia-input:disabled,
+.cia-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Divider */
+.cia-divider {
+  background-color: var(--cia-border-hairline);
+  flex-shrink: 0;
+}
+
+.cia-divider--horizontal {
+  height: 1px;
+  width: 100%;
+}
+
+.cia-divider--vertical {
+  width: 1px;
+  align-self: stretch;
+}
+
+/* SyncStatusIndicator (6x6px rectilinear square + calm label) */
+.cia-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--cia-text-muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.cia-sync__square {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--cia-radius-none);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.cia-sync--saved .cia-sync__square {
+  background-color: var(--cia-status-ok);
+}
+
+.cia-sync--offline .cia-sync__square {
+  background-color: var(--cia-status-warn);
+}
+
+.cia-sync--syncing .cia-sync__square {
+  background-color: var(--cia-text-muted);
+}
+
+/* Sanitized Study Markdown & safe rectilinear checkbox */
+.cia-md-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  margin-right: 6px;
+  border: 1px solid var(--cia-border-strong);
+  border-radius: var(--cia-radius-xs);
+  background-color: var(--cia-bg-surface);
+  color: transparent;
+  font-size: 10px;
+  line-height: 1;
+  vertical-align: -1px;
+  user-select: none;
+}
+
+.cia-md-checkbox.is-checked {
+  border-color: var(--cia-accent-crimson);
+  background-color: var(--cia-accent-crimson);
+  color: #FAF9F6;
+}
+
+.cia-math-display {
+  margin: 10px 0;
+  padding: 6px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.cia-math-inline {
+  display: inline;
+}
+
+/* Minimal structural fallbacks for KaTeX HTML when inline style attrs are stripped */
+.katex {
+  font-family: KaTeX_Main, var(--cia-font-serif);
+  font-size: 1.05em;
+  line-height: 1.2;
+}
+
+.katex .msupsub {
+  font-size: 0.72em;
+  vertical-align: super;
+}
+
+.katex .mrel,
+.katex .mbin {
+  padding: 0 0.22em;
+}
