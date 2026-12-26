@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@cianotes/design-system/tokens.css';
 import { CiaNotesApp } from './app/CiaNotesApp.js';
+import { registerOfflinePwa, requestPersistentStorage } from './pwa.js';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -13,3 +14,6 @@ createRoot(rootEl).render(
     <CiaNotesApp />
   </React.StrictMode>,
 );
+
+void requestPersistentStorage();
+void registerOfflinePwa();

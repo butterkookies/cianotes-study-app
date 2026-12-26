@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege CiaNotes desktop permissions (zero shell, zero wildcard fs).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://*" },
+        { "url": "mailto:*" }
+      ]
+    },
+    "deep-link:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "updater:default"
+  ]
+}

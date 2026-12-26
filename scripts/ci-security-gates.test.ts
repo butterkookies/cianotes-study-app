@@ -186,4 +186,70 @@ describe('ci-security-gates', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('Gate 7: enforces Tauri v2 desktop and Vite PWA security invariants', async () => {
+    const { checkPackagingSecurity } = await import('./ci-security-gates.js');
+
+    const clean = checkPackagingSecurity({
+      cargoToml: {
+        path: 'apps/desktop/src-tauri/Cargo.toml',
+        content: '[dependencies]\ntauri = { version = ">=2.11.6, <3", features = [] }\ntauri-plugin-opener = "2"\n',
+      },
+      capabilitiesJson: {
+        path: 'apps/desktop/src-tauri/capabilities/default.json',
+        content: JSON.stringify({
+          permissions: [
+            'core:default',
+            { identifier: 'opener:allow-open-url', allow: [{ url: 'https://*' }, { url: 'mailto:*' }] },
+          ],
+        }),
+      },
+      tauriConf: {
+        path: 'apps/desktop/src-tauri/tauri.conf.json',
+        content: JSON.stringify({
+          app: {
+            security: { csp: "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'" },
+            windows: [{ additionalBrowserArgs: '--overscroll-history-navigation=0' }],
+          },
+        }),
+      },
+      viteConfig: {
+        path: 'apps/web/vite.config.ts',
+        content:
+          "server: { host: '127.0.0.1' }, workbox: { navigateFallbackDenylist: [/^\\/api\\//], runtimeCaching: [{ urlPattern: /^\\/api\\//, handler: 'NetworkOnly' }] }",
+      },
+    });
+    expect(clean).toEqual([]);
+
+    const dirty = checkPackagingSecurity({
+      cargoToml: {
+        path: 'apps/desktop/src-tauri/Cargo.toml',
+        content: '[dependencies]\ntauri = "2.10.0"\ntauri-plugin-fs = "2"\n',
+      },
+      capabilitiesJson: {
+        path: 'apps/desktop/src-tauri/capabilities/default.json',
+        content: JSON.stringify({
+          permissions: [
+            'shell:allow-execute',
+            'fs:allow-read',
+            { identifier: 'opener:allow-open-url', allow: [{ url: 'file://*' }] },
+          ],
+        }),
+      },
+      tauriConf: {
+        path: 'apps/desktop/src-tauri/tauri.conf.json',
+        content: JSON.stringify({
+          app: {
+            security: { csp: "script-src 'self' 'unsafe-eval'" },
+            windows: [{}],
+          },
+        }),
+      },
+      viteConfig: {
+        path: 'apps/web/vite.config.ts',
+        content: "server: { host: '0.0.0.0' }, runtimeCaching: [{ urlPattern: /^\\/api\\//, handler: 'CacheFirst' }]",
+      },
+    });
+    expect(dirty.length).toBeGreaterThanOrEqual(8);
+  });
 });

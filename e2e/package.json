@@ -1,0 +1,25 @@
+{
+  "name": "@cianotes/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cianotes/api": "workspace:*",
+    "@cianotes/canvas-engine": "workspace:*",
+    "@cianotes/design-system": "workspace:*",
+    "@cianotes/pdf-engine": "workspace:*",
+    "@cianotes/shared-types": "workspace:*",
+    "@cianotes/sync-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
