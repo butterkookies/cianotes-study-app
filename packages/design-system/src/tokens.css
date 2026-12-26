@@ -366,13 +366,19 @@ textarea:focus-visible,
   background-color: var(--cia-bg-surface-subtle);
 }
 
-/* TabStrip (1px crimson bottom underline active indicator) */
+/* TabStrip (2px crimson bottom underline active indicator) */
 .cia-tabstrip {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 2px;
   border-bottom: 1px solid var(--cia-border-hairline);
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.cia-tabstrip::-webkit-scrollbar {
+  display: none;
 }
 
 .cia-tab {
@@ -381,9 +387,8 @@ textarea:focus-visible,
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  margin-bottom: -1px;
   border: 0;
-  border-bottom: 1px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: var(--cia-radius-none);
   background: transparent;
   color: var(--cia-text-secondary);
@@ -400,7 +405,7 @@ textarea:focus-visible,
 }
 
 .cia-tab--sm {
-  padding: 6px 8px;
+  padding: 6px 6px;
   font-size: 11px;
 }
 

@@ -168,6 +168,14 @@ const WORKSPACE_CSS = `
 .cia-ws-phone-bar {
   display: none;
 }
+.cia-ws-stage-scroll {
+  order: 1;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  position: relative;
+  padding: 16px;
+}
 .cia-ink-dot {
   display: inline-block;
   border-radius: 50%; /* cia-allow-ink-dot */
@@ -176,6 +184,9 @@ const WORKSPACE_CSS = `
 @media (max-width: 639px) {
   .cia-ws-tool-rail {
     display: none;
+  }
+  .cia-ws-stage-scroll {
+    padding: 8px;
   }
   .cia-ws-phone-bar {
     display: flex;
@@ -1954,10 +1965,13 @@ export function StudyWorkspaceView({
 
   // Canvas world size computed directly from placements
   const stageBounds = useMemo(() => {
-    let minX = 0;
-    let maxX = 620;
-    let minY = 0;
-    let maxY = 860;
+    if (placements.length === 0) {
+      return { minX: 0, minY: 0, width: 595.28 + 48, height: 841.89 + 48 };
+    }
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
     for (const pl of placements) {
       const w = pl.boundsPt?.w ?? 595.28;
       const h = pl.boundsPt?.h ?? 841.89;
@@ -2191,18 +2205,7 @@ export function StudyWorkspaceView({
       <div className="cia-ws-body">
         {renderToolRail()}
 
-        <div
-          style={{
-            order: 1,
-            flex: 1,
-            overflow: 'auto',
-            position: 'relative',
-            padding: 24,
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'flex-start',
-          }}
-        >
+        <div className="cia-ws-stage-scroll">
           <div
             data-testid="workspace-surface-stage"
             data-view-mode={viewMode}
@@ -2211,6 +2214,7 @@ export function StudyWorkspaceView({
               position: 'relative',
               width: stageBounds.width * zoom,
               height: stageBounds.height * zoom,
+              margin: '0 auto',
               flexShrink: 0,
             }}
           >
