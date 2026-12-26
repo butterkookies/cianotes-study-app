@@ -1,0 +1,25 @@
+{
+  "name": "cianotes-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "check:gates": "tsx scripts/ci-security-gates.ts",
+    "test:gates": "vitest run scripts/ci-security-gates.test.ts",
+    "typecheck": "pnpm -r --if-present run typecheck && tsc --noEmit -p scripts/tsconfig.json",
+    "test": "pnpm test:gates && pnpm -r --if-present run test",
+    "build": "pnpm -r --if-present run build",
+    "verify": "pnpm check:gates && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.17",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
