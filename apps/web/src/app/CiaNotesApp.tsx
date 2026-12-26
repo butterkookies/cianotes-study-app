@@ -118,6 +118,19 @@ const DEFAULT_NEW_COVER: CoverSpec = {
   renderedCoverSha256: null,
 };
 
+const APP_SHELL_CSS = `
+.cia-app-main {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+}
+@media (min-width: 1024px) {
+  .cia-app-main--drawer-open {
+    padding-right: 360px;
+  }
+}
+`;
+
 type CoverModalState =
   | { open: false }
   | { open: true; mode: 'create'; folderId: string | null; spec: CoverSpec }
@@ -482,6 +495,14 @@ export function CiaNotesApp({
 
   return (
     <ThemeProvider>
+      <style>{APP_SHELL_CSS}</style>
+      <div
+        className={
+          activeNotebook && geminiState.open
+            ? 'cia-app-main cia-app-main--drawer-open'
+            : 'cia-app-main'
+        }
+      >
       {activeNotebook ? (
         notebookTab === 'study-canvas' ? (
           <StudyWorkspaceView
@@ -624,6 +645,7 @@ export function CiaNotesApp({
           onDeletePermanently={handleDeletePermanently}
         />
       )}
+      </div>
 
       {coverModal.open && (
         <CoverStudioModal
