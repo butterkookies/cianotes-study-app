@@ -4,6 +4,7 @@ packages:
 
 allowBuilds:
   esbuild: true
+  protobufjs: true
 
 overrides:
   nanoid: ">=5.1.11"
