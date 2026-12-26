@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@cianotes/design-system/tokens.css';
-import { Phase1Shell } from './Phase1Shell.js';
+import { CiaNotesApp } from './app/CiaNotesApp.js';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -10,6 +10,6 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <React.StrictMode>
-    <Phase1Shell />
+    <CiaNotesApp />
   </React.StrictMode>,
 );

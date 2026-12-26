@@ -51,6 +51,13 @@ export interface PageOverviewGridProps {
   onRenameNotebook: (title: string) => void;
   onEditCover: () => void;
   onUpdatePages: (nextPages: PageDescriptor[], nextLastOpenedPageId?: string | null) => void;
+  activeTab?: NotebookTab;
+  onTabChange?: (tab: NotebookTab) => void;
+  dueReviewCount?: number;
+  onOpenPageInCanvas?: (pageId: string) => void;
+  headerActions?: React.ReactNode;
+  renderStudyCanvas?: () => React.ReactNode;
+  renderReviewDeck?: () => React.ReactNode;
 }
 
 function nextRotation(current: PageRotation): PageRotation {
@@ -260,8 +267,20 @@ export function PageOverviewGrid({
   onRenameNotebook,
   onEditCover,
   onUpdatePages,
+  activeTab: controlledActiveTab,
+  onTabChange,
+  dueReviewCount,
+  onOpenPageInCanvas,
+  headerActions,
+  renderStudyCanvas,
+  renderReviewDeck,
 }: PageOverviewGridProps): React.JSX.Element {
-  const [activeTab, setActiveTab] = useState<NotebookTab>('overview');
+  const [internalActiveTab, setInternalActiveTab] = useState<NotebookTab>('overview');
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (next: NotebookTab) => {
+    if (controlledActiveTab === undefined) setInternalActiveTab(next);
+    onTabChange?.(next);
+  };
   const [filter, setFilter] = useState<PageFilter>('all');
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [editingTitle, setEditingTitle] = useState(false);
@@ -316,7 +335,7 @@ export function PageOverviewGrid({
   const mainTabs: TabItem<NotebookTab>[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'study-canvas', label: 'Study Canvas' },
-    { id: 'review-deck', label: 'Review Deck', count: notebook.dueReviewCount },
+    { id: 'review-deck', label: 'Review Deck', count: dueReviewCount ?? notebook.dueReviewCount },
   ];
 
   const filterTabs: TabItem<PageFilter>[] = [
@@ -544,14 +563,18 @@ export function PageOverviewGrid({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {headerActions}
             <Button variant="secondary" onClick={onEditCover}>
               Edit Cover
             </Button>
             <Button
               variant="primary"
               disabled={resumePageNumber === 0}
-              onClick={() => setActiveTab('study-canvas')}
+              onClick={() => {
+                if (resumePage) onOpenPageInCanvas?.(resumePage.pageId);
+                setActiveTab('study-canvas');
+              }}
             >
               <span className="cia-tabular">Resume Page {resumePageNumber}</span>
               <ArrowRight size={13} strokeWidth={1.75} />
@@ -569,70 +592,77 @@ export function PageOverviewGrid({
       </header>
 
       {/* Main Content */}
-      {activeTab === 'study-canvas' && (
-        <main style={{ flex: 1, padding: 32 }}>
-          <div
-            style={{
-              maxWidth: 680,
-              margin: '40px auto',
-              padding: 24,
-              border: '1px solid var(--cia-border-hairline)',
-              borderRadius: 'var(--cia-radius-sm)',
-              backgroundColor: 'var(--cia-bg-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <FileText size={16} strokeWidth={1.75} style={{ color: 'var(--cia-accent-crimson)' }} />
-              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Study Canvas — Phase 2 Wave B</h2>
+      {activeTab === 'study-canvas' &&
+        (renderStudyCanvas ? (
+          renderStudyCanvas()
+        ) : (
+          <main style={{ flex: 1, padding: 32 }}>
+            <div
+              style={{
+                maxWidth: 680,
+                margin: '40px auto',
+                padding: 24,
+                border: '1px solid var(--cia-border-hairline)',
+                borderRadius: 'var(--cia-radius-sm)',
+                backgroundColor: 'var(--cia-bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FileText size={16} strokeWidth={1.75} style={{ color: 'var(--cia-accent-crimson)' }} />
+                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Study Canvas — Phase 2 Wave B</h2>
+              </div>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
+                The textured ink engine, two-tier PDF slide tiling, and Markdown baseline boxes connect here in Phase 2 Wave B.
+                {resumePage
+                  ? ` Active target: Page ${resumePageNumber} (${pageKindLabel(resumePage)}).`
+                  : ' No pages in this notebook yet.'}
+              </p>
+              <div>
+                <Button variant="secondary" onClick={() => setActiveTab('overview')}>
+                  <ArrowLeft size={12} strokeWidth={1.75} />
+                  <span>Back to Overview</span>
+                </Button>
+              </div>
             </div>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
-              The textured ink engine, two-tier PDF slide tiling, and Markdown baseline boxes connect here in Phase 2 Wave B.
-              {resumePage
-                ? ` Active target: Page ${resumePageNumber} (${pageKindLabel(resumePage)}).`
-                : ' No pages in this notebook yet.'}
-            </p>
-            <div>
-              <Button variant="secondary" onClick={() => setActiveTab('overview')}>
-                <ArrowLeft size={12} strokeWidth={1.75} />
-                <span>Back to Overview</span>
-              </Button>
-            </div>
-          </div>
-        </main>
-      )}
+          </main>
+        ))}
 
-      {activeTab === 'review-deck' && (
-        <main style={{ flex: 1, padding: 32 }}>
-          <div
-            style={{
-              maxWidth: 680,
-              margin: '40px auto',
-              padding: 24,
-              border: '1px solid var(--cia-border-hairline)',
-              borderRadius: 'var(--cia-radius-sm)',
-              backgroundColor: 'var(--cia-bg-surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
-            <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Review Deck — Phase 2 Wave B</h2>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
-              The offline FSRS active-recall Review Deck wires here in Phase 2 Wave B. Currently queued for{' '}
-              <strong>{notebook.title}</strong>: <span className="cia-tabular">{notebook.dueReviewCount}</span> due card(s).
-            </p>
-            <div>
-              <Button variant="secondary" onClick={() => setActiveTab('overview')}>
-                <ArrowLeft size={12} strokeWidth={1.75} />
-                <span>Back to Overview</span>
-              </Button>
+      {activeTab === 'review-deck' &&
+        (renderReviewDeck ? (
+          renderReviewDeck()
+        ) : (
+          <main style={{ flex: 1, padding: 32 }}>
+            <div
+              style={{
+                maxWidth: 680,
+                margin: '40px auto',
+                padding: 24,
+                border: '1px solid var(--cia-border-hairline)',
+                borderRadius: 'var(--cia-radius-sm)',
+                backgroundColor: 'var(--cia-bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 10,
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Review Deck — Phase 2 Wave B</h2>
+              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
+                The offline FSRS active-recall Review Deck wires here in Phase 2 Wave B. Currently queued for{' '}
+                <strong>{notebook.title}</strong>:{' '}
+                <span className="cia-tabular">{dueReviewCount ?? notebook.dueReviewCount}</span> due card(s).
+              </p>
+              <div>
+                <Button variant="secondary" onClick={() => setActiveTab('overview')}>
+                  <ArrowLeft size={12} strokeWidth={1.75} />
+                  <span>Back to Overview</span>
+                </Button>
+              </div>
             </div>
-          </div>
-        </main>
-      )}
+          </main>
+        ))}
 
       {activeTab === 'overview' && (
         <main style={{ flex: 1, padding: '16px 24px 36px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -874,7 +904,24 @@ export function PageOverviewGrid({
                       </div>
 
                       {/* Thumbnail Preview */}
-                      <PageThumbnailArtwork page={page} />
+                      <button
+                        type="button"
+                        aria-label={`Open page ${orderedIdx + 1} in Study Canvas`}
+                        onClick={() => {
+                          onOpenPageInCanvas?.(page.pageId);
+                          setActiveTab('study-canvas');
+                        }}
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          padding: 0,
+                          border: 0,
+                          background: 'transparent',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <PageThumbnailArtwork page={page} />
+                      </button>
 
                       {/* Label */}
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>

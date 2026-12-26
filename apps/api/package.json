@@ -20,6 +20,7 @@
     "@aws-sdk/client-s3": "^3.1197.0",
     "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@cianotes/shared-types": "workspace:*",
+    "@google/genai": "^3.12.0",
     "@hocuspocus/server": "^4.11.0",
     "@hono/node-server": "^2.2.0",
     "better-auth": "^1.7.32",

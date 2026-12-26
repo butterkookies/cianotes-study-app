@@ -14,6 +14,8 @@ import {
   type CspOverrides,
   type SessionResolver,
 } from './auth/middleware.js';
+import { createAiRoutes, type AiRoutesDeps } from './routes/ai.js';
+import { createGoogleRoutes, type GoogleRoutesDeps } from './routes/google.js';
 
 export * from './db/schema.js';
 export * from './db/rls.js';
@@ -23,6 +25,13 @@ export * from './assets/magicBytes.js';
 export * from './assets/r2Presigner.js';
 export * from './assets/routes.js';
 export * from './sync/hocuspocus.js';
+export * from './services/googleVault.js';
+export * from './services/googleOAuth.js';
+export * from './services/googleDrive.js';
+export * from './services/googleDocs.js';
+export * from './services/geminiStudy.js';
+export * from './routes/google.js';
+export * from './routes/ai.js';
 
 export const MAX_API_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -35,6 +44,8 @@ export interface ApiAppDeps {
   ) => Promise<ReviewCardDeltaSyncResponse>;
   authHandler?: (request: Request) => Promise<Response> | Response;
   csp?: CspOverrides;
+  google?: GoogleRoutesDeps;
+  ai?: AiRoutesDeps;
 }
 
 /**
@@ -79,6 +90,27 @@ export function createApiApp(deps: ApiAppDeps): Hono<ApiEnv> {
   const authMiddleware = requireAuth(deps.resolveSession);
   app.use('/api/assets/*', authMiddleware);
   app.route('/api/assets', createAssetRoutes(deps.assets));
+
+  app.use('/api/integrations/google/*', authMiddleware);
+  if (deps.google) {
+    app.route('/api/integrations/google', createGoogleRoutes(deps.google));
+  } else {
+    app.all('/api/integrations/google/*', (c) =>
+      c.json(
+        { error: 'google_integrations_unavailable', message: 'Google integrations are not configured' },
+        503,
+      ),
+    );
+  }
+
+  app.use('/api/ai/*', authMiddleware);
+  if (deps.ai) {
+    app.route('/api/ai', createAiRoutes(deps.ai));
+  } else {
+    app.all('/api/ai/*', (c) =>
+      c.json({ error: 'ai_unavailable', message: 'AI study service is not configured' }, 503),
+    );
+  }
 
   app.post('/api/sync/review-cards', authMiddleware, async (c) => {
     const session = c.get('session');
