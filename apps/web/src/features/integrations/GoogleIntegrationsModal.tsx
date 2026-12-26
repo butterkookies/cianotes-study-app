@@ -113,6 +113,12 @@ export function GoogleIntegrationsModal({
           return;
         }
         if (res.ok) {
+          const contentType = res.headers.get('content-type') ?? '';
+          if (!contentType.includes('application/json')) {
+            setDemoMode(true);
+            setStatusMessage('Local demo mode — backend Google integration endpoint is not attached.');
+            return;
+          }
           const data = (await res.json()) as { connected?: boolean };
           setConnected(Boolean(data.connected));
           setDemoMode(false);

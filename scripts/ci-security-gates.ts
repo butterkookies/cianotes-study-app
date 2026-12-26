@@ -8,6 +8,7 @@ export type GateName =
   | 'secret-vite-vars'
   | 'anti-slop-ui'
   | 'security-boundaries'
+  | 'packaging-security'
   | 'required-artifacts';
 
 export interface GateViolation {
@@ -509,6 +510,156 @@ export function checkSecurityBoundaries(files: readonly FileEntry[]): GateViolat
   return violations;
 }
 
+export function checkPackagingSecurity(files: {
+  cargoToml?: FileEntry;
+  capabilitiesJson?: FileEntry;
+  tauriConf?: FileEntry;
+  viteConfig?: FileEntry;
+}): GateViolation[] {
+  const violations: GateViolation[] = [];
+
+  if (files.cargoToml) {
+    const content = files.cargoToml.content;
+    if (/^\s*tauri-plugin-fs\s*=/m.test(content) || /["']tauri-plugin-fs["']/.test(content)) {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.cargoToml.path,
+        message: 'Wildcard tauri-plugin-fs is prohibited in Tauri Cargo.toml',
+      });
+    }
+    const tauriMatch = /^\s*tauri\s*=\s*(?:\{\s*version\s*=\s*)?["']([^"']+)["']/m.exec(content);
+    if (!tauriMatch || !tauriMatch[1]) {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.cargoToml.path,
+        message: 'Cargo.toml must explicitly pin tauri >= 2.11.6',
+      });
+    } else {
+      const parsed = parseSemver(tauriMatch[1]);
+      const min = parseSemver('2.11.6');
+      if (!parsed || !min || compareCore(parsed, min) < 0) {
+        violations.push({
+          gate: 'packaging-security',
+          file: files.cargoToml.path,
+          message: `Tauri crate version "${tauriMatch[1]}" must be >= 2.11.6 (GHSA-w28w-mhc8-qvjv & CVE-2026-42184)`,
+        });
+      }
+    }
+  }
+
+  if (files.capabilitiesJson) {
+    try {
+      const caps = JSON.parse(files.capabilitiesJson.content) as {
+        permissions?: Array<string | { identifier?: string; allow?: Array<{ url?: string }> }>;
+      };
+      for (const perm of caps.permissions ?? []) {
+        if (typeof perm === 'string') {
+          if (perm.startsWith('shell:') || perm.startsWith('fs:')) {
+            violations.push({
+              gate: 'packaging-security',
+              file: files.capabilitiesJson.path,
+              message: `Prohibited Tauri capability permission "${perm}"`,
+            });
+          }
+        } else if (perm && typeof perm === 'object') {
+          const id = perm.identifier ?? '';
+          if (id.startsWith('shell:') || id.startsWith('fs:')) {
+            violations.push({
+              gate: 'packaging-security',
+              file: files.capabilitiesJson.path,
+              message: `Prohibited Tauri capability permission "${id}"`,
+            });
+          }
+          if (id === 'opener:allow-open-url') {
+            for (const entry of perm.allow ?? []) {
+              const url = entry.url ?? '';
+              if (!url.startsWith('https://') && !url.startsWith('mailto:')) {
+                violations.push({
+                  gate: 'packaging-security',
+                  file: files.capabilitiesJson.path,
+                  message: `opener:allow-open-url must allow only https:// or mailto: (found "${url}")`,
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.capabilitiesJson.path,
+        message: 'capabilities/default.json is not valid JSON',
+      });
+    }
+  }
+
+  if (files.tauriConf) {
+    try {
+      const conf = JSON.parse(files.tauriConf.content) as {
+        app?: {
+          security?: { csp?: string | null };
+          windows?: Array<{ additionalBrowserArgs?: string }>;
+        };
+      };
+      const csp = conf.app?.security?.csp ?? '';
+      if (!csp) {
+        violations.push({
+          gate: 'packaging-security',
+          file: files.tauriConf.path,
+          message: 'tauri.conf.json must define a non-empty app.security.csp',
+        });
+      } else if (/(?<!wasm-)unsafe-eval/i.test(csp)) {
+        violations.push({
+          gate: 'packaging-security',
+          file: files.tauriConf.path,
+          message: "tauri.conf.json CSP must not contain 'unsafe-eval'",
+        });
+      }
+      const winArgs = conf.app?.windows?.[0]?.additionalBrowserArgs ?? '';
+      if (!winArgs.includes('--overscroll-history-navigation=0')) {
+        violations.push({
+          gate: 'packaging-security',
+          file: files.tauriConf.path,
+          message: 'Main Tauri window must pass --overscroll-history-navigation=0 for Windows 11 stylus stability',
+        });
+      }
+    } catch {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.tauriConf.path,
+        message: 'tauri.conf.json is not valid JSON',
+      });
+    }
+  }
+
+  if (files.viteConfig) {
+    const content = files.viteConfig.content;
+    if (!/host\s*:\s*['"]127\.0\.0\.1['"]/.test(content)) {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.viteConfig.path,
+        message: "apps/web/vite.config.ts must bind server host strictly to '127.0.0.1' (CVE-2026-140097)",
+      });
+    }
+    if (!content.includes('navigateFallbackDenylist') || !content.includes('/api')) {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.viteConfig.path,
+        message: 'apps/web/vite.config.ts must set navigateFallbackDenylist excluding /^\\/api\\//',
+      });
+    }
+    if (/\/api\\?\//.test(content) && /\b(?:CacheFirst|StaleWhileRevalidate|NetworkFirst)\b/.test(content)) {
+      violations.push({
+        gate: 'packaging-security',
+        file: files.viteConfig.path,
+        message: 'Service Worker must never cache /api/* responses (use NetworkOnly)',
+      });
+    }
+  }
+
+  return violations;
+}
+
 function walkFiles(baseDir: string, rootDir: string, out: string[]): void {
   if (!fs.existsSync(baseDir)) return;
   const entries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -596,11 +747,25 @@ export function runAllGates(rootDir: string): { ok: boolean; violations: GateVio
     (f) => /^(?:packages|apps)\/[^/]+\/src\//.test(f),
   );
 
+  const readIfExists = (rel: string): FileEntry | undefined => {
+    const full = path.join(rootDir, rel);
+    return fs.existsSync(full) ? { path: rel, content: fs.readFileSync(full, 'utf8') } : undefined;
+  };
+
   violations.push(...checkBannedDependencies(packageJsons, lockfile, cargoTomls));
   violations.push(...checkCveVersionPins(packageJsons, lockfile));
   violations.push(...checkSecretViteVars(readEntries(rootDir, viteScanPaths)));
   violations.push(...checkAntiSlopSource(readEntries(rootDir, antiSlopPaths)));
   violations.push(...checkSecurityBoundaries(readEntries(rootDir, securityBoundaryPaths)));
+  // Gate 7: Packaging & PWA security invariants
+  violations.push(
+    ...checkPackagingSecurity({
+      cargoToml: readIfExists('apps/desktop/src-tauri/Cargo.toml'),
+      capabilitiesJson: readIfExists('apps/desktop/src-tauri/capabilities/default.json'),
+      tauriConf: readIfExists('apps/desktop/src-tauri/tauri.conf.json'),
+      viteConfig: readIfExists('apps/web/vite.config.ts'),
+    }),
+  );
 
   return { ok: violations.length === 0, violations };
 }
@@ -620,5 +785,5 @@ if (isCli) {
     }
     process.exit(1);
   }
-  console.log('CiaNotes CI security & anti-slop gates PASSED (6/6 gates clean).');
+  console.log('CiaNotes CI security & anti-slop gates PASSED (7/7 gates clean).');
 }
