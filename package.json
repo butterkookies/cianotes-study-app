@@ -8,6 +8,8 @@
     "pnpm": ">=10.0.0"
   },
   "scripts": {
+    "dev:api": "pnpm --filter @cianotes/api run dev",
+    "dev:web": "pnpm --filter @cianotes/web run dev",
     "check:gates": "tsx scripts/ci-security-gates.ts",
     "test:gates": "vitest run scripts/ci-security-gates.test.ts",
     "typecheck": "pnpm -r --if-present run typecheck && tsc --noEmit -p scripts/tsconfig.json",

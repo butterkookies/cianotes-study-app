@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 export const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'mailto:']);
@@ -48,4 +49,29 @@ export async function verifyOAuthCallbackOnHost(callbackUrl: string): Promise<bo
     return false;
   }
   return invoke<boolean>('validate_oauth_callback', { callbackUrl });
+}
+
+/**
+ * Subscribes to OS deep-link OAuth callbacks and forwards only allowlisted URLs
+ * verified by the Rust host command.
+ */
+export async function subscribeDesktopOAuthCallbacks(
+  onValidCallback: (url: string) => void,
+): Promise<() => void> {
+  return onOpenUrl((urls) => {
+    for (const rawUrl of urls) {
+      if (!isAllowedOAuthCallbackUrl(rawUrl)) {
+        continue;
+      }
+      void verifyOAuthCallbackOnHost(rawUrl)
+        .then((valid) => {
+          if (valid) {
+            onValidCallback(rawUrl);
+          }
+        })
+        .catch(() => {
+          // Ignore rejected or unverifiable deep-link callbacks.
+        });
+    }
+  });
 }

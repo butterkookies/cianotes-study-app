@@ -18,7 +18,7 @@ export async function requestPersistentStorage(): Promise<boolean> {
 }
 
 export async function registerOfflinePwa(
-  onUpdateReady?: () => void,
+  onUpdateReady?: (registration: ServiceWorkerRegistration) => void,
 ): Promise<ServiceWorkerRegistration | null> {
   if (
     typeof window === 'undefined' ||
@@ -30,14 +30,14 @@ export async function registerOfflinePwa(
   try {
     const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     if (registration.waiting) {
-      onUpdateReady?.();
+      onUpdateReady?.(registration);
     }
     registration.addEventListener('updatefound', () => {
       const installing = registration.installing;
       if (!installing) return;
       installing.addEventListener('statechange', () => {
         if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-          onUpdateReady?.();
+          onUpdateReady?.(registration);
         }
       });
     });
@@ -45,4 +45,28 @@ export async function registerOfflinePwa(
   } catch {
     return null;
   }
+}
+
+export function applyPendingPwaUpdate(registration: ServiceWorkerRegistration): void {
+  const waiting = registration.waiting;
+  if (!waiting) {
+    return;
+  }
+
+  let reloaded = false;
+  const handleControllerChange = () => {
+    if (reloaded) return;
+    reloaded = true;
+    if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+      window.location.reload();
+    }
+  };
+
+  if (typeof navigator !== 'undefined' && navigator.serviceWorker?.addEventListener) {
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange, {
+      once: true,
+    });
+  }
+
+  waiting.postMessage({ type: 'SKIP_WAITING' });
 }

@@ -2,6 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Badge, Button, Divider, Input, Select } from '@cianotes/design-system';
 import { PAPER_DIMENSIONS_PT, type PageDescriptor } from '@cianotes/shared-types';
 import { X } from 'lucide-react';
+import { sha256Hex } from '../stickers/stickerStore.js';
+
+export interface DocExportSection {
+  heading: string;
+  markdown: string;
+}
 
 export interface GoogleIntegrationsModalProps {
   open: boolean;
@@ -12,6 +18,18 @@ export interface GoogleIntegrationsModalProps {
   onClose: () => void;
   onImportPages: (pages: PageDescriptor[], sourceLabel: string) => void;
   onBackupComplete?: (driveFileId: string) => void;
+  buildFlattenedPdfBytes?: () => Promise<Uint8Array>;
+  buildDocSections?: () => DocExportSection[];
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
 }
 
 const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -71,6 +89,8 @@ export function GoogleIntegrationsModal({
   onClose,
   onImportPages,
   onBackupComplete,
+  buildFlattenedPdfBytes,
+  buildDocSections,
 }: GoogleIntegrationsModalProps): React.JSX.Element | null {
   const [connected, setConnected] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
@@ -268,6 +288,13 @@ export function GoogleIntegrationsModal({
     setStatusMessage(null);
     try {
       if (!demoMode) {
+        let pdfSha = DEMO_SHA_PDF;
+        let pdfBase64 = MINIMAL_PDF_BASE64;
+        if (buildFlattenedPdfBytes) {
+          const pdfBytes = await buildFlattenedPdfBytes();
+          pdfSha = await sha256Hex(pdfBytes);
+          pdfBase64 = uint8ToBase64(pdfBytes);
+        }
         const res = await fetch('/api/integrations/google/drive/export-pdf', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -276,8 +303,8 @@ export function GoogleIntegrationsModal({
             notebookId,
             subjectPath,
             title: notebookTitle,
-            flattenedPdfSha256: DEMO_SHA_PDF,
-            pdfBase64: MINIMAL_PDF_BASE64,
+            flattenedPdfSha256: pdfSha,
+            pdfBase64,
           }),
         });
         if (res.ok) {
@@ -319,6 +346,7 @@ export function GoogleIntegrationsModal({
     setStatusMessage(null);
     try {
       if (!demoMode) {
+        const sections = buildDocSections ? buildDocSections() : undefined;
         const res = await fetch('/api/integrations/google/docs/export', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -328,6 +356,7 @@ export function GoogleIntegrationsModal({
             pageIds: pages.length > 0 ? pages.map((p) => p.pageId) : [createUuid()],
             title: notebookTitle,
             includeDiagramCrops: true,
+            ...(sections ? { sections } : {}),
           }),
         });
         if (res.ok) {

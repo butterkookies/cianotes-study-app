@@ -1,8 +1,26 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@cianotes/design-system/tokens.css';
 import { CiaNotesApp } from './app/CiaNotesApp.js';
 import { registerOfflinePwa, requestPersistentStorage } from './pwa.js';
+
+function AppRoot(): React.JSX.Element {
+  const [pendingPwaReg, setPendingPwaReg] = useState<ServiceWorkerRegistration | null>(null);
+
+  useEffect(() => {
+    void requestPersistentStorage();
+    void registerOfflinePwa((registration) => {
+      setPendingPwaReg(registration);
+    });
+  }, []);
+
+  return (
+    <CiaNotesApp
+      pendingPwaRegistration={pendingPwaReg}
+      onDismissPwaUpdate={() => setPendingPwaReg(null)}
+    />
+  );
+}
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -11,9 +29,6 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <React.StrictMode>
-    <CiaNotesApp />
+    <AppRoot />
   </React.StrictMode>,
 );
-
-void requestPersistentStorage();
-void registerOfflinePwa();

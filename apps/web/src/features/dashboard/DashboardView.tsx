@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Button,
   Divider,
@@ -6,6 +6,7 @@ import {
   Rail,
   SyncStatusIndicator,
   useTheme,
+  type SyncStatus,
 } from '@cianotes/design-system';
 import type { Folder, NotebookSummary } from '@cianotes/shared-types';
 import {
@@ -19,6 +20,7 @@ import {
   Search,
   Sun,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { CoverArtDrawable } from '../cover-studio/coverCompositor.js';
 import { NotebookCoverCard } from './NotebookCoverCard.js';
@@ -40,6 +42,10 @@ export interface DashboardViewProps {
   onMoveToTrash: (notebookId: string) => void;
   onRestoreNotebook: (notebookId: string) => void;
   onDeletePermanently: (notebookId: string) => void;
+  syncStatus?: SyncStatus;
+  accountFooter?: React.ReactNode;
+  onImportPdfNotebook?: (file: File) => Promise<void>;
+  onCreateFolder?: (name: string) => void;
 }
 
 export function DashboardView({
@@ -53,6 +59,10 @@ export function DashboardView({
   onMoveToTrash,
   onRestoreNotebook,
   onDeletePermanently,
+  syncStatus,
+  accountFooter,
+  onImportPdfNotebook,
+  onCreateFolder,
 }: DashboardViewProps): React.JSX.Element {
   const { theme, toggleTheme } = useTheme();
   const [filter, setFilter] = useState<ShelfFilter>({ kind: 'recent' });
@@ -60,6 +70,11 @@ export function DashboardView({
   const [expandedParents, setExpandedParents] = useState<ReadonlySet<string>>(() => {
     return new Set(folders.filter((f) => f.parentId === null).map((f) => f.id));
   });
+  const [addingSubject, setAddingSubject] = useState(false);
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [importingPdf, setImportingPdf] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeNotebooks = useMemo(
     () => notebooks.filter((nb) => nb.deletedAt === null),
@@ -251,14 +266,100 @@ export function DashboardView({
             <div
               style={{
                 padding: '0 10px 4px',
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: 'var(--cia-text-muted)',
-                letterSpacing: '0.02em',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 4,
               }}
             >
-              Subjects
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  color: 'var(--cia-text-muted)',
+                  letterSpacing: '0.02em',
+                }}
+              >
+                Subjects
+              </span>
+              {onCreateFolder && (
+                <button
+                  type="button"
+                  aria-label="Add subject folder"
+                  onClick={() => setAddingSubject((v) => !v)}
+                  style={{
+                    border: '1px solid var(--cia-border-hairline)',
+                    borderRadius: 'var(--cia-radius-xs)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--cia-text-secondary)',
+                    fontSize: 10,
+                    padding: '1px 5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Subject
+                </button>
+              )}
             </div>
+
+            {addingSubject && onCreateFolder && (
+              <div
+                style={{
+                  padding: '4px 6px 6px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <Input
+                  aria-label="New subject name"
+                  placeholder="Subject name"
+                  value={newSubjectName}
+                  autoFocus
+                  onChange={(e) => setNewSubjectName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const trimmed = newSubjectName.trim();
+                      if (trimmed) {
+                        onCreateFolder(trimmed);
+                        setNewSubjectName('');
+                        setAddingSubject(false);
+                      }
+                    } else if (e.key === 'Escape') {
+                      setNewSubjectName('');
+                      setAddingSubject(false);
+                    }
+                  }}
+                  style={{ height: 26, fontSize: 11.5 }}
+                />
+                <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setNewSubjectName('');
+                      setAddingSubject(false);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      const trimmed = newSubjectName.trim();
+                      if (trimmed) {
+                        onCreateFolder(trimmed);
+                        setNewSubjectName('');
+                        setAddingSubject(false);
+                      }
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {topFolders.map((parent) => {
               const children = childrenByParent.get(parent.id) ?? [];
@@ -355,7 +456,7 @@ export function DashboardView({
           </div>
         </nav>
 
-        {/* Rail Footer: Sync & Theme Toggle */}
+        {/* Rail Footer: Sync, Account & Theme Toggle */}
         <div
           style={{
             padding: '10px 12px',
@@ -365,7 +466,8 @@ export function DashboardView({
             gap: 8,
           }}
         >
-          <SyncStatusIndicator status="offline" />
+          <SyncStatusIndicator status={syncStatus ?? 'offline'} />
+          {accountFooter}
           <Button
             variant="secondary"
             size="sm"
@@ -399,6 +501,7 @@ export function DashboardView({
             padding: '12px 24px',
             borderBottom: '1px solid var(--cia-border-hairline)',
             backgroundColor: 'var(--cia-bg-surface)',
+            flexWrap: 'wrap',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -410,7 +513,7 @@ export function DashboardView({
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ position: 'relative', width: 210 }}>
               <Search
                 size={13}
@@ -432,6 +535,39 @@ export function DashboardView({
                 style={{ paddingLeft: 26 }}
               />
             </div>
+            {onImportPdfNotebook && (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={importingPdf}
+                  onClick={() => pdfInputRef.current?.click()}
+                >
+                  <Upload size={13} strokeWidth={1.75} />
+                  <span>{importingPdf ? 'Importing...' : 'Import PDF'}</span>
+                </Button>
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  aria-label="Import PDF notebook"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setImportingPdf(true);
+                    setImportError(null);
+                    void onImportPdfNotebook(file)
+                      .catch((err) => {
+                        setImportError(
+                          err instanceof Error ? err.message : 'PDF import failed.',
+                        );
+                      })
+                      .finally(() => setImportingPdf(false));
+                  }}
+                />
+              </>
+            )}
             <Button
               variant="primary"
               onClick={() => onNewNotebook(filter.kind === 'folder' ? filter.folderId : null)}
@@ -443,6 +579,29 @@ export function DashboardView({
         </header>
 
         <div style={{ flex: 1, padding: '28px 32px', overflow: 'auto' }}>
+          {importError && (
+            <div
+              role="alert"
+              style={{
+                marginBottom: 16,
+                padding: '9px 12px',
+                border: '1px solid var(--cia-accent-crimson)',
+                borderRadius: 'var(--cia-radius-xs)',
+                backgroundColor: 'var(--cia-accent-crimson-tint)',
+                color: 'var(--cia-accent-crimson)',
+                fontSize: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <span>{importError}</span>
+              <Button size="sm" variant="ghost" onClick={() => setImportError(null)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
           {filter.kind === 'trash' && (
             <div
               style={{
