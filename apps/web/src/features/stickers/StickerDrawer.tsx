@@ -46,6 +46,76 @@ const STICKER_TABS: readonly TabItem<StickerCategory>[] = [
   { id: 'gifs', label: 'GIFs' },
 ];
 
+const STICKER_DRAWER_CSS = `
+.cia-sticker-drawer {
+  width: 300px;
+  max-width: 100vw;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--cia-bg-surface);
+  border-radius: var(--cia-radius-none);
+  box-sizing: border-box;
+}
+.cia-sticker-drawer--right {
+  border-left: 1px solid var(--cia-border-hairline);
+}
+.cia-sticker-drawer--left {
+  border-right: 1px solid var(--cia-border-hairline);
+}
+.cia-sticker-card {
+  border: 1px solid var(--cia-border-hairline);
+  border-radius: var(--cia-radius-xs);
+  background-color: var(--cia-bg-surface-elevated);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 120ms ease;
+}
+.cia-sticker-card:hover {
+  border-color: var(--cia-border-strong);
+}
+.cia-sticker-preview-btn {
+  position: relative;
+  border: 1px solid var(--cia-border-hairline);
+  border-radius: var(--cia-radius-xs);
+  height: 70px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 4px;
+  overflow: hidden;
+  transition: border-color 120ms ease;
+}
+.cia-sticker-preview-btn:hover {
+  border-color: var(--cia-accent-crimson);
+}
+.cia-sticker-preview-btn:focus-visible {
+  outline: 2px solid var(--cia-accent-crimson);
+  outline-offset: 1px;
+}
+@media (max-width: 767px) {
+  .cia-sticker-drawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(320px, 100vw);
+    z-index: 40;
+    box-shadow: var(--cia-shadow-sheet);
+  }
+  .cia-sticker-drawer--right {
+    right: 0;
+  }
+  .cia-sticker-drawer--left {
+    left: 0;
+  }
+}
+`;
+
 export function StrokeGroupPreviewCanvas({
   sticker,
   widthPx = 96,
@@ -246,6 +316,10 @@ export function StickerDrawer({
     () => stickers.filter((s) => s.deletedAt === null && s.category === category),
     [stickers, category],
   );
+  const activeCount = useMemo(
+    () => stickers.filter((s) => s.deletedAt === null).length,
+    [stickers],
+  );
 
   if (!open) return null;
 
@@ -319,18 +393,9 @@ export function StickerDrawer({
     <aside
       data-testid="sticker-drawer"
       aria-label="Personal Sticker Drawer"
-      style={{
-        width: 300,
-        maxWidth: '100vw',
-        flexShrink: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--cia-bg-surface)',
-        borderLeft: side === 'right' ? '1px solid var(--cia-border-hairline)' : undefined,
-        borderRight: side === 'left' ? '1px solid var(--cia-border-hairline)' : undefined,
-        borderRadius: 'var(--cia-radius-none)',
-      }}
+      className={`cia-sticker-drawer cia-sticker-drawer--${side}`}
     >
+      <style>{STICKER_DRAWER_CSS}</style>
       {/* Header */}
       <div
         style={{
@@ -345,9 +410,9 @@ export function StickerDrawer({
           <h2 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--cia-text-primary)' }}>
             Stickers
           </h2>
-          <Badge tabular>{stickers.length}</Badge>
+          <Badge tabular>{visibleStickers.length} / {activeCount}</Badge>
         </div>
-        <Button size="sm" variant="ghost" iconOnly aria-label="Close stickers" onClick={onClose}>
+        <Button size="sm" variant="ghost" iconOnly aria-label="Close stickers" title="Close stickers (Esc)" onClick={onClose}>
           <X size={14} strokeWidth={1.75} />
         </Button>
       </div>
@@ -462,9 +527,22 @@ export function StickerDrawer({
               borderRadius: 'var(--cia-radius-xs)',
               color: 'var(--cia-text-muted)',
               fontSize: 11.5,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 8,
             }}
           >
-            No stickers in this category yet.
+            <span>No stickers in this category yet.</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={11} strokeWidth={1.75} />
+              <span>Upload Sticker</span>
+            </Button>
           </div>
         ) : (
           visibleStickers.map((sticker) => {
@@ -478,33 +556,17 @@ export function StickerDrawer({
               <div
                 key={sticker.id}
                 data-testid={`sticker-item-${sticker.id}`}
-                style={{
-                  border: '1px solid var(--cia-border-hairline)',
-                  borderRadius: 'var(--cia-radius-xs)',
-                  backgroundColor: 'var(--cia-bg-surface-elevated)',
-                  padding: 8,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
+                className="cia-sticker-card"
               >
                 <button
                   type="button"
                   onClick={() => onStampSticker(sticker)}
                   aria-label={`Stamp ${sticker.title}`}
+                  title={`Stamp ${sticker.title} onto active page`}
+                  className="cia-sticker-preview-btn"
                   style={{
-                    border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: 'var(--cia-radius-xs)',
                     backgroundColor:
                       themeMode === 'night' ? 'var(--cia-paper-night-slate)' : 'var(--cia-paper-ivory)',
-                    height: 70,
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    padding: 4,
-                    overflow: 'hidden',
                   }}
                 >
                   {sticker.kind === 'stroke_group' ? (
@@ -521,11 +583,33 @@ export function StickerDrawer({
                       style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                     />
                   ) : sticker.kind === 'gif' ? (
-                    <GifSamplePreviewCanvas
-                      assetSha256={sticker.assetSha256}
-                      paused={focusPauseGifs}
-                      themeMode={themeMode}
-                    />
+                    <>
+                      <GifSamplePreviewCanvas
+                        assetSha256={sticker.assetSha256}
+                        paused={focusPauseGifs}
+                        themeMode={themeMode}
+                      />
+                      {focusPauseGifs && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            top: 4,
+                            right: 4,
+                            padding: '1px 4px',
+                            fontSize: 9,
+                            fontFamily: 'var(--cia-font-mono)',
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            border: '1px solid var(--cia-border-strong)',
+                            borderRadius: 'var(--cia-radius-xs)',
+                            backgroundColor: 'var(--cia-bg-surface)',
+                            color: 'var(--cia-text-secondary)',
+                          }}
+                        >
+                          Paused
+                        </span>
+                      )}
+                    </>
                   ) : (
                     <span style={{ fontSize: 10.5, color: 'var(--cia-text-muted)' }}>Raster</span>
                   )}

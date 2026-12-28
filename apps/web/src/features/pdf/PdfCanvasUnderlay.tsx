@@ -164,25 +164,50 @@ export function PdfCanvasUnderlay({
             display: 'flex',
             flexDirection: 'column',
             gap: 10 * zoom,
+            boxSizing: 'border-box',
           }}
         >
           <div
             style={{
               borderBottom: `1px solid ${effectiveNightPaper ? '#3B3730' : '#DFDBD2'}`,
               paddingBottom: 6 * zoom,
-              fontSize: 11 * zoom,
-              opacity: 0.72,
+              fontSize: 10.5 * zoom,
+              letterSpacing: '0.02em',
+              opacity: 0.78,
               display: 'flex',
               justifyContent: 'space-between',
+              gap: 8 * zoom,
             }}
           >
-            <span>{notebookTitle}</span>
-            <span className="cia-tabular">Slide {page.sourcePageIndex + 1}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {notebookTitle}
+            </span>
+            <span className="cia-tabular" style={{ flexShrink: 0, fontFamily: 'var(--cia-font-mono)' }}>
+              Slide {page.sourcePageIndex + 1}
+            </span>
           </div>
-          <div style={{ fontSize: 16 * zoom, fontWeight: 600 }}>
-            {page.sourcePageIndex === 0
-              ? 'Lecture Overview & Key Energetics'
-              : `Lecture Slide ${page.sourcePageIndex + 1}`}
+          <div
+            style={{
+              fontFamily: 'var(--cia-font-serif)',
+              fontSize: 16 * zoom,
+              fontWeight: 600,
+              lineHeight: 1.35,
+              letterSpacing: '-0.01em',
+            }}
+          >
+            Lecture Slide {page.sourcePageIndex + 1}
+          </div>
+          <div
+            style={{
+              fontSize: 10 * zoom,
+              lineHeight: 1.45,
+              opacity: 0.6,
+              maxWidth: 320 * zoom,
+            }}
+          >
+            {loadSourcePdfBytes
+              ? 'Source PDF bytes not stored locally on this device — annotations stay active on this sheet.'
+              : 'Slide preview placeholder — import a local PDF to render original slide vectors.'}
           </div>
         </div>
       )}

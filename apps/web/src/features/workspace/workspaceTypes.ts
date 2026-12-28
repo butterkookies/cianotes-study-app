@@ -27,6 +27,7 @@ export type WorkspaceTool =
   | 'select'
   | 'pen'
   | 'eraser'
+  | 'shape'
   | 'lasso'
   | 'text'
   | 'sticky'
@@ -319,9 +320,9 @@ export function createInitialWorkspaceElements(
     pageId: firstPage.pageId,
     index: keys[2] ?? 'a2',
     xPt: 52,
-    yPt: 120,
-    widthPt: 332,
-    heightPt: 86,
+    yPt: 112,
+    widthPt: 320,
+    heightPt: 88,
     markdown: isBio
       ? '### Gibbs Free Energy\n\n$$\\Delta G = \\Delta G^{\\circ\\prime} + RT \\ln \\frac{[\\mathrm{ADP}][\\mathrm{P}_i]}{[\\mathrm{ATP}]}$$\n\n- [x] Verify units in kJ/mol'
       : isMath
@@ -334,8 +335,8 @@ export function createInitialWorkspaceElements(
     pageId: firstPage.pageId,
     index: keys[3] ?? 'a3',
     xPt: 52,
-    yPt: 266,
-    rowsPt: [26, 26, 26],
+    yPt: 292,
+    rowsPt: [28, 28, 28],
     colsPt: [110, 110, 92],
     cells: isBio
       ? {
@@ -402,9 +403,9 @@ export function createInitialWorkspaceElements(
     index: keys[6] ?? 'a6',
     layer: 'dom-overlay',
     xPt: 52,
-    yPt: 376,
-    widthPt: 152,
-    heightPt: 78,
+    yPt: 432,
+    widthPt: 164,
+    heightPt: 84,
     angleRad: 0,
     version: 1,
     versionNonce: 1,
@@ -412,8 +413,8 @@ export function createInitialWorkspaceElements(
     locked: false,
     parentId: null,
     assetSha256: isBio ? BUILTIN_GIF_SHAS.membrane : BUILTIN_GIF_SHAS.wave,
-    naturalWidthPx: 304,
-    naturalHeightPx: 156,
+    naturalWidthPx: 328,
+    naturalHeightPx: 168,
     frameCount: 16,
     paused: false,
     pausedFrame: 0,
