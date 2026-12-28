@@ -95,8 +95,8 @@ export function GeminiStudyDrawer({
   transport,
 }: GeminiStudyDrawerProps): React.JSX.Element | null {
   const effectiveTransport = useMemo(
-    () => transport ?? createDemoGeminiTransport(),
-    [transport],
+    () => transport ?? createDemoGeminiTransport({ notebookTitle }),
+    [transport, notebookTitle],
   );
 
   const [activeTab, setActiveTab] = useState<GeminiDrawerAction>(initialAction);

@@ -4,7 +4,9 @@ dist/
 coverage/
 *.tsbuildinfo
 .env
+.env.local
 .env.*
 !.env.example
+.cianotes-local-data/
 .DS_Store
 apps/web/public/assets/pdfjs/

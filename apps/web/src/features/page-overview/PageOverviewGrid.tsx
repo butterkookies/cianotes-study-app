@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
   RotateCw,
   Square,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { sortPagesByIndex } from '../dashboard/sampleData.js';
 
@@ -58,6 +59,7 @@ export interface PageOverviewGridProps {
   headerActions?: React.ReactNode;
   renderStudyCanvas?: () => React.ReactNode;
   renderReviewDeck?: () => React.ReactNode;
+  onImportPdf?: (file: File) => Promise<void>;
 }
 
 function nextRotation(current: PageRotation): PageRotation {
@@ -274,6 +276,7 @@ export function PageOverviewGrid({
   headerActions,
   renderStudyCanvas,
   renderReviewDeck,
+  onImportPdf,
 }: PageOverviewGridProps): React.JSX.Element {
   const [internalActiveTab, setInternalActiveTab] = useState<NotebookTab>('overview');
   const activeTab = controlledActiveTab ?? internalActiveTab;
@@ -289,6 +292,8 @@ export function PageOverviewGrid({
   const [draggedPageId, setDraggedPageId] = useState<string | null>(null);
   const [dragOverPageId, setDragOverPageId] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [importingPdf, setImportingPdf] = useState(false);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
   const orderedPages = useMemo(() => sortPagesByIndex(pages), [pages]);
 
@@ -565,6 +570,42 @@ export function PageOverviewGrid({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {headerActions}
+            {onImportPdf && (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={importingPdf}
+                  onClick={() => pdfInputRef.current?.click()}
+                >
+                  <Upload size={12} strokeWidth={1.75} />
+                  <span>{importingPdf ? 'Importing...' : 'Import PDF'}</span>
+                </Button>
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  aria-label="Import PDF pages"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setImportingPdf(true);
+                    setStatusNotice(null);
+                    void onImportPdf(file)
+                      .then(() => {
+                        setStatusNotice(`Imported "${file.name}".`);
+                      })
+                      .catch((err) => {
+                        setStatusNotice(
+                          err instanceof Error ? `PDF import failed: ${err.message}` : 'PDF import failed.',
+                        );
+                      })
+                      .finally(() => setImportingPdf(false));
+                  }}
+                />
+              </>
+            )}
             <Button variant="secondary" onClick={onEditCover}>
               Edit Cover
             </Button>

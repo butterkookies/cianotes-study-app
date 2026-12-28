@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cianotes}
+      POSTGRES_USER: ${POSTGRES_USER:-cianotes}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cianotes_dev_password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./apps/api/src/db/migrations/0001_initial_rls.sql:/docker-entrypoint-initdb.d/0001_initial_rls.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cianotes} -d ${POSTGRES_DB:-cianotes}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      WS_PORT: 8788
+      DATABASE_URL: postgres://${POSTGRES_USER:-cianotes}:${POSTGRES_PASSWORD:-cianotes_dev_password}@postgres:5432/${POSTGRES_DB:-cianotes}
+      DATABASE_SSL_REJECT_UNAUTHORIZED: "false"
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:8787}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://127.0.0.1:8787}
+      WS_PUBLIC_URL: ${WS_PUBLIC_URL:-ws://127.0.0.1:8788}
+      LOCAL_BLOB_BASE_URL: ${LOCAL_BLOB_BASE_URL:-http://127.0.0.1:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:5173,http://localhost:5173,tauri://localhost,http://tauri.localhost}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://127.0.0.1:8787/api/integrations/google/callback}
+      GOOGLE_OAUTH_KEK_V1: ${GOOGLE_OAUTH_KEK_V1:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CIANOTES_LOCAL_DATA_DIR: /app/.cianotes-local-data
+    ports:
+      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - local_blobs:/app/.cianotes-local-data
+
+volumes:
+  pgdata:
+  local_blobs:

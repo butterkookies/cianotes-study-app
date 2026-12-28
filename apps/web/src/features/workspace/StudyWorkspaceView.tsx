@@ -7,6 +7,7 @@ import {
   SyncStatusIndicator,
   renderStudyMarkdown,
   useTheme,
+  type SyncStatus,
 } from '@cianotes/design-system';
 import type {
   CanonicalInkToken,
@@ -54,10 +55,7 @@ import {
   type Vec2,
 } from '@cianotes/canvas-engine';
 import {
-  SMART_NIGHT_COLORS,
-  exportFlattenedPdf,
   getTextLayerPointerEvents,
-  type ExportPageSpec,
   type TextLayerToolMode,
 } from '@cianotes/pdf-engine';
 import { encodeStrokePointsToB64 } from '@cianotes/sync-client';
@@ -85,7 +83,10 @@ import {
   Table2,
   Type,
   Undo2,
+  Upload,
 } from 'lucide-react';
+import { PdfCanvasUnderlay } from '../pdf/PdfCanvasUnderlay.js';
+import { exportNotebookToPdfBytes } from '../pdf/pdfExporter.js';
 import { StrokeGroupPreviewCanvas, StickerDrawer } from '../stickers/StickerDrawer.js';
 import {
   createStrokeGroupUserSticker,
@@ -117,6 +118,8 @@ export interface StudyWorkspaceViewProps {
   elementsByPage: WorkspaceElementsByPage;
   stickers: readonly UserSticker[];
   stickerPreviewUrls?: Readonly<Record<string, string>>;
+  assetPreviewUrls?: Readonly<Record<string, string>>;
+  syncStatus?: SyncStatus;
   slideNightMode: SlideNightMode;
   jumpHighlight: JumpHighlightTarget | null;
   onJumpHighlightClear: () => void;
@@ -137,6 +140,13 @@ export interface StudyWorkspaceViewProps {
     frontMarkdown: string;
     backMarkdown: string;
   }) => void;
+  onImportPdfFile?: (file: File) => Promise<void>;
+  onStoreImageBlob?: (
+    sha256: string,
+    bytes: Uint8Array,
+    mimeType: string,
+  ) => Promise<string | undefined>;
+  loadSourcePdfBytes?: (sha256: string) => Promise<Uint8Array | null>;
 }
 
 const WORKSPACE_CSS = `
@@ -877,6 +887,8 @@ export function StudyWorkspaceView({
   elementsByPage,
   stickers,
   stickerPreviewUrls = {},
+  assetPreviewUrls = {},
+  syncStatus,
   slideNightMode,
   jumpHighlight,
   onJumpHighlightClear,
@@ -889,9 +901,16 @@ export function StudyWorkspaceView({
   onOpenGeminiDrawer,
   onOpenGoogleModal,
   onCreateReviewCardFromSelection,
+  onImportPdfFile,
+  onStoreImageBlob,
+  loadSourcePdfBytes,
 }: StudyWorkspaceViewProps): React.JSX.Element {
   const { theme, toggleTheme } = useTheme();
   const themeMode: 'light' | 'night' = theme === 'night-desk' ? 'night' : 'light';
+  const mergedPreviewUrls = useMemo(
+    () => ({ ...stickerPreviewUrls, ...assetPreviewUrls }),
+    [stickerPreviewUrls, assetPreviewUrls],
+  );
 
   const [dockSide, setDockSide] = useState<DockSide>('left');
   const [viewMode, setViewMode] = useState<PageViewMode>('continuous-vertical');
@@ -915,6 +934,7 @@ export function StudyWorkspaceView({
   const [editingMarkdownId, setEditingMarkdownId] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [importingPdf, setImportingPdf] = useState(false);
   const [gifTickSnapshot, setGifTickSnapshot] = useState<Record<string, number>>({});
 
   // Undo/Redo snapshots paired with DeltaHistoryStack
@@ -930,6 +950,7 @@ export function StudyWorkspaceView({
   const spatialRef = useRef(new SurfaceSpatialIndex());
   const gifSchedulerRef = useRef(new GifFrameScheduler());
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
   const [activeWetStroke, setActiveWetStroke] = useState<{
     pageId: string;
@@ -1221,6 +1242,7 @@ export function StudyWorkspaceView({
         return;
       }
       const sha = await sha256Hex(bytes);
+      await onStoreImageBlob?.(sha, bytes, check.mimeType);
       const existing = elementsByPage[activePage.pageId] ?? [];
       const imgEl: CanvasElement = {
         id: createUuid(),
@@ -1255,66 +1277,11 @@ export function StudyWorkspaceView({
     setExportingPdf(true);
     setStatusNotice(null);
     try {
-      const exportPages: ExportPageSpec[] = pages.map((p, idx) => {
-        const visible = filterVisibleElements(elementsByPage[p.pageId] ?? []);
-        const highlighters = visible
-          .filter((el): el is InkStrokeElement => el.type === 'stroke' && el.brush === 'chisel-highlighter' && el.parentId === null)
-          .map((s) => ({
-            svgPathPt: outlineToQuadraticSvgPath(buildStrokeOutline(s.brush, decodeStrokeToSamples(s), s.sizePt, { nibAngleRad: s.nibAngleRad })),
-            colorToken: s.colorToken,
-          }))
-          .filter((s) => s.svgPathPt.length > 0);
-        const penPaths = visible
-          .filter((el): el is InkStrokeElement => el.type === 'stroke' && el.brush !== 'chisel-highlighter' && el.parentId === null)
-          .map((s) => ({
-            svgPathPt: outlineToQuadraticSvgPath(buildStrokeOutline(s.brush, decodeStrokeToSamples(s), s.sizePt)),
-            colorToken: s.colorToken,
-          }))
-          .filter((s) => s.svgPathPt.length > 0);
-        const textBoxes = visible
-          .filter((el): el is MarkdownTextBoxElement => el.type === 'markdown')
-          .map((m) => ({
-            text: m.markdown.replace(/[#*`]/g, ''),
-            bbox: { x: m.xPt, y: m.yPt, w: m.widthPt, h: m.heightPt },
-            fontSizePt: m.fontSizePt,
-          }));
-        const stickyNotes = visible
-          .filter((el): el is StickyNoteElement => el.type === 'sticky')
-          .map((st) => ({
-            id: st.id,
-            title: st.title,
-            body: st.markdown,
-            bbox: { x: st.xPt, y: st.yPt, w: st.widthPt, h: st.heightPt },
-          }));
-
-        return {
-          kind: 'paper',
-          pageId: p.pageId,
-          widthPt: p.kind === 'infinite' ? 595.28 : p.widthPt,
-          heightPt: p.kind === 'infinite' ? 841.89 : p.heightPt,
-          templateId: p.kind === 'pdf' ? 'blank' : p.templateId,
-          annotations: {
-            highlighters,
-            penPaths,
-            textBoxes:
-              p.kind === 'pdf'
-                ? [
-                    {
-                      text: `PDF Slide ${p.sourcePageIndex + 1} (Page ${idx + 1})`,
-                      bbox: { x: 40, y: 40, w: 320, h: 28 },
-                      fontSizePt: 12,
-                    },
-                    ...textBoxes,
-                  ]
-                : textBoxes,
-            stickyNotes,
-          },
-        };
-      });
-
-      const pdfBytes = await exportFlattenedPdf({
-        pages: exportPages,
-        stickyNoteMode: 'inline-expanded',
+      const pdfBytes = await exportNotebookToPdfBytes({
+        title: notebook.title,
+        pages,
+        elementsByPage,
+        loadSourcePdfBytes,
       });
       setStatusNotice(`Exported flattened PDF (${Math.round(pdfBytes.byteLength / 1024)} KB, ${pages.length} page(s)).`);
       if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof document !== 'undefined') {
@@ -2152,6 +2119,44 @@ export function StudyWorkspaceView({
             AI Study
           </Button>
 
+          {onImportPdfFile && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={importingPdf}
+                onClick={() => pdfInputRef.current?.click()}
+              >
+                <Upload size={12} strokeWidth={1.75} />
+                <span>{importingPdf ? 'Importing...' : 'Import PDF'}</span>
+              </Button>
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf"
+                aria-label="Import PDF file"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  setImportingPdf(true);
+                  setStatusNotice(null);
+                  void onImportPdfFile(file)
+                    .then(() => {
+                      setStatusNotice(`Imported "${file.name}".`);
+                    })
+                    .catch((err) => {
+                      setStatusNotice(
+                        err instanceof Error ? `PDF import failed: ${err.message}` : 'PDF import failed.',
+                      );
+                    })
+                    .finally(() => setImportingPdf(false));
+                }}
+              />
+            </>
+          )}
+
           <Button
             size="sm"
             variant="secondary"
@@ -2176,7 +2181,7 @@ export function StudyWorkspaceView({
             )}
           </Button>
 
-          <SyncStatusIndicator status="offline" />
+          <SyncStatusIndicator status={syncStatus ?? 'offline'} />
         </div>
       </Rail>
 
@@ -2322,43 +2327,14 @@ export function StudyWorkspaceView({
                     }}
                   >
                     {page.kind === 'pdf' && (
-                      <div
-                        data-testid={`pdf-underlay-${page.pageId}`}
-                        data-night-mode={slideNightMode}
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          padding: 28 * zoom,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 10 * zoom,
-                          backgroundColor: effectiveNightPaper
-                            ? SMART_NIGHT_COLORS.background
-                            : '#FAF9F6',
-                          color: effectiveNightPaper
-                            ? SMART_NIGHT_COLORS.foreground
-                            : '#23211E',
-                        }}
-                      >
-                        <div
-                          style={{
-                            borderBottom: `1px solid ${effectiveNightPaper ? '#3B3730' : '#DFDBD2'}`,
-                            paddingBottom: 6 * zoom,
-                            fontSize: 11 * zoom,
-                            opacity: 0.72,
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                          }}
-                        >
-                          <span>{notebook.title}</span>
-                          <span className="cia-tabular">Slide {page.sourcePageIndex + 1}</span>
-                        </div>
-                        <div style={{ fontSize: 16 * zoom, fontWeight: 600 }}>
-                          {page.sourcePageIndex === 0
-                            ? 'Lecture Overview & Key Energetics'
-                            : `Lecture Slide ${page.sourcePageIndex + 1}`}
-                        </div>
-                      </div>
+                      <PdfCanvasUnderlay
+                        page={page}
+                        notebookTitle={notebook.title}
+                        zoom={zoom}
+                        slideNightMode={slideNightMode}
+                        themeMode={themeMode}
+                        loadSourcePdfBytes={loadSourcePdfBytes}
+                      />
                     )}
                   </div>
 
@@ -2448,28 +2424,45 @@ export function StudyWorkspaceView({
                     style={{ position: 'absolute', inset: 0, pointerEvents: 'auto' }}
                   >
                     {/* Raster / Camera Capture Images */}
-                    {images.map((img) => (
-                      <div
-                        key={img.id}
-                        style={{
-                          position: 'absolute',
-                          left: img.xPt * zoom,
-                          top: img.yPt * zoom,
-                          width: img.widthPt * zoom,
-                          height: img.heightPt * zoom,
-                          border: '1px solid var(--cia-border-hairline)',
-                          borderRadius: 'var(--cia-radius-xs)',
-                          backgroundColor: 'var(--cia-bg-surface-subtle)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 10.5,
-                          color: 'var(--cia-text-muted)',
-                        }}
-                      >
-                        {img.alt ?? 'Image'}
-                      </div>
-                    ))}
+                    {images.map((img) => {
+                      const previewUrl = mergedPreviewUrls[img.assetSha256];
+                      return (
+                        <div
+                          key={img.id}
+                          style={{
+                            position: 'absolute',
+                            left: img.xPt * zoom,
+                            top: img.yPt * zoom,
+                            width: img.widthPt * zoom,
+                            height: img.heightPt * zoom,
+                            border: '1px solid var(--cia-border-hairline)',
+                            borderRadius: 'var(--cia-radius-xs)',
+                            backgroundColor: 'var(--cia-bg-surface-subtle)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 10.5,
+                            color: 'var(--cia-text-muted)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={img.alt ?? 'Image'}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'contain',
+                                display: 'block',
+                              }}
+                            />
+                          ) : (
+                            (img.alt ?? 'Image')
+                          )}
+                        </div>
+                      );
+                    })}
 
                     {/* Markdown + KaTeX Boxes (Y snapped to template baseline) */}
                     {markdownBoxes.map((box) => {
@@ -2635,7 +2628,7 @@ export function StudyWorkspaceView({
                         frameIndex={gifTickSnapshot[gif.id] ?? gif.pausedFrame}
                         effectivelyPaused={focusPauseGifs || gif.paused}
                         themeMode={effectiveNightPaper ? 'night' : 'light'}
-                        previewUrl={stickerPreviewUrls[gif.assetSha256]}
+                        previewUrl={mergedPreviewUrls[gif.assetSha256]}
                         onTogglePaused={() => {
                           gifSchedulerRef.current.toggleGifPaused(gif.id);
                           updatePageElements(
