@@ -221,6 +221,9 @@ export function CiaNotesApp({
     Record<string, SlideNightMode>
   >({});
   const [jumpHighlight, setJumpHighlight] = useState<JumpHighlightTarget | null>(null);
+  const handleJumpHighlightClear = useCallback(() => {
+    setJumpHighlight(null);
+  }, []);
 
   // Stickers & binary asset preview URLs (OPFS-backed)
   const [stickers, setStickers] = useState<UserSticker[]>(() => [
@@ -230,6 +233,8 @@ export function CiaNotesApp({
   const [stickerPreviewUrls, setStickerPreviewUrls] = useState<Record<string, string>>({});
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string>>({});
   const createdObjectUrlsRef = useRef<Set<string>>(new Set());
+  const stickersRef = useRef<UserSticker[]>(stickers);
+  stickersRef.current = stickers;
 
   // Offline Review Deck state backed by CiaNotesDexieDb
   const [cardsByNotebook, setCardsByNotebook] = useState<Record<string, ReviewCard[]>>({});
@@ -648,16 +653,40 @@ export function CiaNotesApp({
       return next;
     });
     if (previewUrl && (sticker.kind === 'raster' || sticker.kind === 'gif')) {
+      createdObjectUrlsRef.current.add(previewUrl);
       setStickerPreviewUrls((prev) => ({ ...prev, [sticker.assetSha256]: previewUrl }));
     }
   };
 
   const handleDeleteSticker = (stickerId: string) => {
+    const removed = stickersRef.current.find((s) => s.id === stickerId);
     setStickers((prev) => {
       const next = prev.filter((s) => s.id !== stickerId);
       saveUserStickers(activeUserId, next);
       return next;
     });
+    if (
+      removed &&
+      (removed.kind === 'raster' || removed.kind === 'gif') &&
+      !stickersRef.current.some(
+        (s) =>
+          s.id !== stickerId &&
+          (s.kind === 'raster' || s.kind === 'gif') &&
+          s.assetSha256 === removed.assetSha256,
+      )
+    ) {
+      setStickerPreviewUrls((prev) => {
+        const url = prev[removed.assetSha256];
+        if (!url) return prev;
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(url);
+        }
+        createdObjectUrlsRef.current.delete(url);
+        const next = { ...prev };
+        delete next[removed.assetSha256];
+        return next;
+      });
+    }
   };
 
   const handleOpenCoverEdit = (notebookId: string) => {
@@ -1121,7 +1150,7 @@ export function CiaNotesApp({
               syncStatus={syncStatus}
               slideNightMode={slideNightModeByNotebook[activeNotebook.id] ?? 'smart-night'}
               jumpHighlight={jumpHighlight}
-              onJumpHighlightClear={() => setJumpHighlight(null)}
+              onJumpHighlightClear={handleJumpHighlightClear}
               onActivePageChange={(pageId) => {
                 const existing = notebooksRef.current.find((nb) => nb.id === activeNotebook.id);
                 if (!existing) return;

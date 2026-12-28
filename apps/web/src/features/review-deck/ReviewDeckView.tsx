@@ -40,6 +40,13 @@ const CARD_TYPE_LABELS: Record<ReviewCardType, string> = {
   diagram: 'Diagram',
 };
 
+const SRS_STATE_LABELS: Record<ReviewCard['srsState'], string> = {
+  new: 'New',
+  learning: 'Learning',
+  review: 'Review',
+  relearning: 'Relearning',
+};
+
 const ORIGIN_LABELS: Record<ReviewCard['origin'], string> = {
   manual: 'Manual',
   gemini_lasso: 'AI Study (Lasso)',
@@ -59,6 +66,38 @@ const RATING_BUTTONS: readonly {
 ];
 
 const REVIEW_DECK_CSS = `
+.cia-review-shell {
+  flex: 1;
+  padding: 24px 28px 40px;
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.cia-review-card-stage {
+  border: 1px solid var(--cia-border-strong);
+  border-top: 2px solid var(--cia-accent-crimson);
+  border-radius: var(--cia-radius-sm);
+  background-color: var(--cia-bg-surface);
+  box-shadow: var(--cia-shadow-sheet), 0 3px 0 -1px var(--cia-bg-surface-subtle), 0 4px 0 -1px var(--cia-border-hairline);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.cia-review-eyebrow {
+  font-family: var(--cia-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cia-text-muted);
+}
 .cia-review-ratings {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -69,18 +108,70 @@ const REVIEW_DECK_CSS = `
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 44px;
+  gap: 3px;
+  min-height: 50px;
   height: auto;
-  padding: 6px 8px;
+  padding: 8px 10px;
+}
+.cia-review-rating-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.cia-review-kbd {
+  font-family: var(--cia-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--cia-radius-xs);
+  opacity: 0.72;
+}
+.cia-review-index-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  min-width: 0;
+}
+.cia-review-index-btn {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: var(--cia-text-primary);
+  font-family: var(--cia-font-serif);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cia-review-index-btn:focus-visible {
+  outline: 2px solid var(--cia-accent-crimson);
+  outline-offset: 2px;
 }
 @media (max-width: 639px) {
+  .cia-review-shell {
+    padding: 16px 14px 28px;
+  }
+  .cia-review-card-stage {
+    padding: 16px;
+  }
   .cia-review-ratings {
     position: sticky;
     bottom: 8px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     background-color: var(--cia-bg-desk);
     padding: 6px 0;
+    z-index: 10;
   }
 }
 `;
@@ -91,6 +182,20 @@ function safeRenderMarkdown(markdown: string): string {
   } catch {
     return '';
   }
+}
+
+function stripMarkdownPreview(markdown: string): string {
+  return markdown
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/\$\$([\s\S]*?)\$\$/g, '$1')
+    .replace(/\$([^$\n]+)\$/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/_([^_\n]+)_/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function ReviewDeckView({
@@ -118,13 +223,20 @@ export function ReviewDeckView({
   const [sourcePageDraft, setSourcePageDraft] = useState<string>(pages[0]?.pageId ?? '');
   const [formError, setFormError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (pages.length === 0) return;
+    if (!sourcePageDraft || !pages.some((p) => p.pageId === sourcePageDraft)) {
+      setSourcePageDraft(pages[0]?.pageId ?? '');
+    }
+  }, [pages, sourcePageDraft]);
+
   const pageNumberById = useMemo(() => {
     const map = new Map<string, number>();
     pages.forEach((p, idx) => map.set(p.pageId, idx + 1));
     return map;
   }, [pages]);
 
-  const nowIso = new Date().toISOString();
+  const nowIso = useMemo(() => new Date().toISOString(), [cards, reviewedThisSession, mode]);
 
   const dueCards = useMemo(
     () =>
@@ -187,6 +299,12 @@ export function ReviewDeckView({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
+      if (event.key === 'Escape' && creating) {
+        event.preventDefault();
+        setCreating(false);
+        return;
+      }
+
       if (!activeCard) return;
 
       if (event.code === 'Space' || event.key === ' ') {
@@ -258,16 +376,7 @@ export function ReviewDeckView({
   return (
     <main
       data-testid="review-deck-view"
-      style={{
-        flex: 1,
-        padding: '20px 24px 36px',
-        maxWidth: 860,
-        width: '100%',
-        margin: '0 auto',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-      }}
+      className="cia-review-shell"
     >
       <style>{REVIEW_DECK_CSS}</style>
 
@@ -450,23 +559,14 @@ export function ReviewDeckView({
       {activeCard ? (
         <section
           aria-label="Active flashcard"
-          style={{
-            border: '1px solid var(--cia-border-strong)',
-            borderRadius: 'var(--cia-radius-md)',
-            backgroundColor: 'var(--cia-bg-surface)',
-            boxShadow: 'var(--cia-shadow-sheet)',
-            padding: 20,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 16,
-          }}
+          className="cia-review-card-stage"
         >
           {/* Meta row + Jump to Source */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Badge variant="crimson">{CARD_TYPE_LABELS[activeCard.cardType]}</Badge>
               <Badge>{ORIGIN_LABELS[activeCard.origin]}</Badge>
-              <Badge tabular>{activeCard.srsState}</Badge>
+              <Badge>{SRS_STATE_LABELS[activeCard.srsState]}</Badge>
               {activeCard.tags.map((tag) => (
                 <Badge key={tag}>#{tag}</Badge>
               ))}
@@ -477,6 +577,7 @@ export function ReviewDeckView({
                 size="sm"
                 variant="secondary"
                 onClick={() => onJumpToSource(activeCard.sourcePageId!, activeCard.sourceRectPt)}
+                title={`Jump to Page ${activeSourcePageNumber} and highlight source region`}
               >
                 <span className="cia-tabular">Jump to Source Page {activeSourcePageNumber}</span>
                 <ArrowUpRight size={12} strokeWidth={1.75} />
@@ -485,36 +586,43 @@ export function ReviewDeckView({
           </div>
 
           {/* Front Markdown + KaTeX */}
-          <div
-            data-testid="flashcard-front"
-            className="cia-serif"
-            style={{
-              fontSize: 16,
-              lineHeight: 1.55,
-              color: 'var(--cia-text-primary)',
-              minHeight: 72,
-            }}
-            dangerouslySetInnerHTML={{ __html: frontHtml }}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span className="cia-review-eyebrow">Prompt</span>
+            <div
+              data-testid="flashcard-front"
+              className="cia-serif"
+              style={{
+                fontSize: 18,
+                lineHeight: 1.6,
+                color: 'var(--cia-text-primary)',
+                minHeight: 72,
+              }}
+              dangerouslySetInnerHTML={{ __html: frontHtml }}
+            />
+          </div>
 
           {/* Answer Reveal Divider & Back */}
           {revealed ? (
             <>
               <div style={{ height: 1, backgroundColor: 'var(--cia-border-hairline)' }} />
-              <div
-                data-testid="flashcard-back"
-                className="cia-serif"
-                style={{
-                  fontSize: 15,
-                  lineHeight: 1.55,
-                  color: 'var(--cia-text-primary)',
-                  padding: '10px 12px',
-                  border: '1px solid var(--cia-border-hairline)',
-                  borderRadius: 'var(--cia-radius-xs)',
-                  backgroundColor: 'var(--cia-bg-surface-elevated)',
-                }}
-                dangerouslySetInnerHTML={{ __html: backHtml }}
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span className="cia-review-eyebrow">Answer</span>
+                <div
+                  data-testid="flashcard-back"
+                  className="cia-serif"
+                  style={{
+                    fontSize: 15.5,
+                    lineHeight: 1.6,
+                    color: 'var(--cia-text-primary)',
+                    padding: '12px 14px',
+                    border: '1px solid var(--cia-border-hairline)',
+                    borderLeft: '2px solid var(--cia-border-strong)',
+                    borderRadius: 'var(--cia-radius-xs)',
+                    backgroundColor: 'var(--cia-bg-surface-elevated)',
+                  }}
+                  dangerouslySetInnerHTML={{ __html: backHtml }}
+                />
+              </div>
 
               <div className="cia-review-ratings" role="group" aria-label="Rate recall confidence">
                 {RATING_BUTTONS.map((btn) => (
@@ -522,12 +630,17 @@ export function ReviewDeckView({
                     key={btn.rating}
                     variant={btn.variant}
                     className="cia-review-rating-btn"
+                    title={`Rate ${btn.label} (shortcut: ${btn.keyHint})`}
                     onClick={() => handleRate(btn.rating)}
                   >
-                    <span>
-                      {btn.label} [{btn.keyHint}]
+                    <span className="cia-review-rating-label">
+                      <span>{btn.label}</span>{' '}
+                      <kbd className="cia-review-kbd">[{btn.keyHint}]</kbd>
                     </span>
-                    <span className="cia-tabular" style={{ fontSize: 10.5, opacity: 0.8 }}>
+                    <span
+                      className="cia-tabular"
+                      style={{ fontSize: 10.5, fontFamily: 'var(--cia-font-mono)', opacity: 0.85 }}
+                    >
                       {previewRatingInterval(activeCard, btn.rating)}
                     </span>
                   </Button>
@@ -535,9 +648,10 @@ export function ReviewDeckView({
               </div>
             </>
           ) : (
-            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}>
-              <Button variant="primary" onClick={() => setRevealed(true)} style={{ minWidth: 180, height: 36 }}>
-                Reveal Answer (Space)
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 10, borderTop: '1px solid var(--cia-border-hairline)' }}>
+              <Button variant="primary" onClick={() => setRevealed(true)} style={{ minWidth: 210, height: 38 }}>
+                <span>Reveal Answer</span>{' '}
+                <kbd className="cia-review-kbd">(Space)</kbd>
               </Button>
             </div>
           )}
@@ -574,8 +688,8 @@ export function ReviewDeckView({
 
       {/* Compact Card Index */}
       {allActiveCards.length > 0 && (
-        <section aria-label="Deck cards list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <h3 style={{ margin: '8px 0 2px', fontSize: 12, fontWeight: 600, color: 'var(--cia-text-secondary)' }}>
+        <section aria-label="Deck cards list" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <h3 style={{ margin: '8px 0 2px', fontSize: 11.5, fontWeight: 600, letterSpacing: '0.02em', color: 'var(--cia-text-secondary)' }}>
             Cards in Deck
           </h3>
           <div
@@ -583,26 +697,26 @@ export function ReviewDeckView({
               border: '1px solid var(--cia-border-hairline)',
               borderRadius: 'var(--cia-radius-xs)',
               backgroundColor: 'var(--cia-bg-surface)',
+              overflow: 'hidden',
             }}
           >
             {allActiveCards.map((card, idx) => {
               const pNum = card.sourcePageId ? pageNumberById.get(card.sourcePageId) ?? null : null;
               const isSelected = activeCard?.id === card.id;
+              const isDue = card.nextReviewAt <= nowIso;
               return (
                 <div
                   key={card.id}
+                  className="cia-review-index-row"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    padding: '8px 12px',
                     borderTop: idx === 0 ? undefined : '1px solid var(--cia-border-hairline)',
+                    borderLeft: isSelected ? '2px solid var(--cia-accent-crimson)' : '2px solid transparent',
                     backgroundColor: isSelected ? 'var(--cia-accent-crimson-tint)' : undefined,
                   }}
                 >
                   <button
                     type="button"
+                    className="cia-review-index-btn"
                     onClick={() => {
                       setSelectedCardId(card.id);
                       setRevealed(false);
@@ -610,34 +724,22 @@ export function ReviewDeckView({
                         setMode('all');
                       }
                     }}
-                    style={{
-                      flex: 1,
-                      textAlign: 'left',
-                      border: 0,
-                      background: 'transparent',
-                      padding: 0,
-                      cursor: 'pointer',
-                      color: 'var(--cia-text-primary)',
-                      fontSize: 12,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
                   >
-                    {card.frontMarkdown.replace(/\$\$/g, '').replace(/\$/g, '')}
+                    {stripMarkdownPreview(card.frontMarkdown)}
                   </button>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                    <Badge tabular>
-                      {card.intervalDays > 0 ? formatIntervalLabel(card.intervalDays) : 'new'}
+                    <Badge variant={isDue ? 'crimson' : 'neutral'} tabular>
+                      {card.intervalDays > 0 ? formatIntervalLabel(card.intervalDays) : isDue ? 'due' : 'new'}
                     </Badge>
                     {card.sourcePageId && pNum !== null && (
                       <Button
                         size="sm"
                         variant="ghost"
+                        title={`Jump to Page ${pNum}`}
                         onClick={() => onJumpToSource(card.sourcePageId!, card.sourceRectPt)}
                       >
-                        p. {pNum}
+                        <span className="cia-tabular">p. {pNum}</span>
                       </Button>
                     )}
                     <Button
