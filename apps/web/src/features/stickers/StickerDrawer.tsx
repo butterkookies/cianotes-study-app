@@ -19,9 +19,7 @@ import {
 import { decodeStrokePointsFromB64 } from '@cianotes/sync-client';
 import { Plus, Trash2, Upload, X } from 'lucide-react';
 import {
-  BUILTIN_GIF_SHAS,
   createUuid,
-  isBuiltInStickerId,
   sha256Hex,
   validateStickerUploadBytes,
 } from './stickerStore.js';
@@ -195,87 +193,6 @@ export function StrokeGroupPreviewCanvas({
       ref={canvasRef}
       data-testid="stroke-group-preview-canvas"
       style={{ width: widthPx, height: heightPx, display: 'block' }}
-      aria-hidden="true"
-    />
-  );
-}
-
-function GifSamplePreviewCanvas({
-  assetSha256,
-  paused,
-  themeMode,
-}: {
-  assetSha256: string;
-  paused: boolean;
-  themeMode: 'light' | 'night';
-}): React.JSX.Element {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const frameRef = useRef(0);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const w = 112;
-    const h = 58;
-    canvas.width = w;
-    canvas.height = h;
-
-    const drawFrame = (phase: number) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = themeMode === 'night' ? '#262420' : '#F4F1EA';
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = themeMode === 'night' ? '#46423B' : '#DFDBD2';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(8, h * 0.5);
-      ctx.lineTo(w - 8, h * 0.5);
-      ctx.stroke();
-
-      if (assetSha256 === BUILTIN_GIF_SHAS.membrane) {
-        ctx.fillStyle = themeMode === 'night' ? '#D9776F' : '#9E3B33';
-        for (let i = 0; i < 4; i += 1) {
-          const x = 16 + ((phase * 18 + i * 24) % (w - 28));
-          const y = 18 + Math.sin(phase * 2 + i) * 10;
-          ctx.fillRect(x, y, 6, 6);
-        }
-        ctx.strokeStyle = themeMode === 'night' ? '#8FAEC9' : '#24364A';
-        ctx.strokeRect(10, 26, w - 20, 6);
-      } else {
-        ctx.strokeStyle = themeMode === 'night' ? '#7EB095' : '#2F5241';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let x = 8; x <= w - 8; x += 4) {
-          const y = h * 0.5 + Math.sin((x / 14) + phase) * 14;
-          if (x === 8) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-      }
-    };
-
-    drawFrame(frameRef.current);
-    if (paused) return;
-
-    let rafId = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      frameRef.current += dt * 2.2;
-      drawFrame(frameRef.current);
-      rafId = window.requestAnimationFrame(tick);
-    };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [assetSha256, paused, themeMode]);
-
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{ width: 112, height: 58, display: 'block', border: '1px solid var(--cia-border-hairline)' }}
       aria-hidden="true"
     />
   );
@@ -546,7 +463,6 @@ export function StickerDrawer({
           </div>
         ) : (
           visibleStickers.map((sticker) => {
-            const builtIn = isBuiltInStickerId(sticker.id);
             const previewUrl =
               sticker.kind === 'raster' || sticker.kind === 'gif'
                 ? previewUrlsBySha[sticker.assetSha256]
@@ -583,33 +499,9 @@ export function StickerDrawer({
                       style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
                     />
                   ) : sticker.kind === 'gif' ? (
-                    <>
-                      <GifSamplePreviewCanvas
-                        assetSha256={sticker.assetSha256}
-                        paused={focusPauseGifs}
-                        themeMode={themeMode}
-                      />
-                      {focusPauseGifs && (
-                        <span
-                          style={{
-                            position: 'absolute',
-                            top: 4,
-                            right: 4,
-                            padding: '1px 4px',
-                            fontSize: 9,
-                            fontFamily: 'var(--cia-font-mono)',
-                            letterSpacing: '0.04em',
-                            textTransform: 'uppercase',
-                            border: '1px solid var(--cia-border-strong)',
-                            borderRadius: 'var(--cia-radius-xs)',
-                            backgroundColor: 'var(--cia-bg-surface)',
-                            color: 'var(--cia-text-secondary)',
-                          }}
-                        >
-                          Paused
-                        </span>
-                      )}
-                    </>
+                    <span style={{ fontSize: 10.5, color: 'var(--cia-text-muted)' }}>
+                      {focusPauseGifs ? 'GIF · Paused' : 'GIF'}
+                    </span>
                   ) : (
                     <span style={{ fontSize: 10.5, color: 'var(--cia-text-muted)' }}>Raster</span>
                   )}
@@ -629,17 +521,15 @@ export function StickerDrawer({
                   >
                     {sticker.title}
                   </span>
-                  {!builtIn && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      iconOnly
-                      aria-label={`Delete ${sticker.title}`}
-                      onClick={() => onDeleteSticker(sticker.id)}
-                    >
-                      <Trash2 size={11} strokeWidth={1.75} />
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    iconOnly
+                    aria-label={`Delete ${sticker.title}`}
+                    onClick={() => onDeleteSticker(sticker.id)}
+                  >
+                    <Trash2 size={11} strokeWidth={1.75} />
+                  </Button>
                 </div>
 
                 <Button size="sm" variant="secondary" onClick={() => onStampSticker(sticker)}>

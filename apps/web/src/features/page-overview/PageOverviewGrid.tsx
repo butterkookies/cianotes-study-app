@@ -30,7 +30,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { sortPagesByIndex } from '../dashboard/sampleData.js';
+import { sortPagesByIndex } from '../persistence/workspacePersistence.js';
 
 export type NotebookTab = 'overview' | 'study-canvas' | 'review-deck';
 export type PageFilter = 'all' | 'bookmarked' | 'annotated' | 'pdf' | 'paper';
@@ -645,10 +645,10 @@ export function PageOverviewGrid({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <FileText size={16} strokeWidth={1.75} style={{ color: 'var(--cia-accent-crimson)' }} />
-                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Study Canvas — Phase 2 Wave B</h2>
+                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Study Canvas</h2>
               </div>
               <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
-                The textured ink engine, two-tier PDF slide tiling, and Markdown baseline boxes connect here in Phase 2 Wave B.
+                Open the Study Canvas workspace to annotate slides, write Markdown notes, and draw ink strokes.
                 {resumePage
                   ? ` Active target: Page ${resumePageNumber} (${pageKindLabel(resumePage)}).`
                   : ' No pages in this notebook yet.'}
@@ -681,9 +681,9 @@ export function PageOverviewGrid({
                 gap: 10,
               }}
             >
-              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Review Deck — Phase 2 Wave B</h2>
+              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Review Deck</h2>
               <p style={{ margin: 0, fontSize: 12.5, color: 'var(--cia-text-secondary)', lineHeight: 1.55 }}>
-                The offline FSRS active-recall Review Deck wires here in Phase 2 Wave B. Currently queued for{' '}
+                Active-recall flashcards saved in{' '}
                 <strong>{notebook.title}</strong>:{' '}
                 <span className="cia-tabular">{dueReviewCount ?? notebook.dueReviewCount}</span> due card(s).
               </p>

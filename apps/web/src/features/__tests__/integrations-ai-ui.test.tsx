@@ -39,6 +39,14 @@ const SAMPLE_PAGES: PageDescriptor[] = [
   },
 ];
 
+const LASSO_CTX = {
+  pageId: PAGE_1_ID,
+  pageNumber: 1,
+  lassoPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  rectPt: { x: 20, y: 20, w: 120, h: 60 },
+  slideText: 'test selection',
+};
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -48,7 +56,7 @@ describe('GeminiStudyDrawer', () => {
   it('uses plain zero-sparkle labels and strips XSS payloads via renderStudyMarkdown', async () => {
     const onInsertMarkdownBox = vi.fn();
     const xssTransport: GeminiDrawerTransport = {
-      mode: 'demo',
+      mode: 'http',
       async transcribe() {
         return {
           markdown:
@@ -71,10 +79,11 @@ describe('GeminiStudyDrawer', () => {
       <GeminiStudyDrawer
         open
         notebookId={NOTEBOOK_ID}
-        notebookTitle="MATH 301 Linear Algebra"
+        notebookTitle="Linear Algebra"
         activePageId={PAGE_1_ID}
         activePageNumber={1}
         pages={SAMPLE_PAGES}
+        lassoContext={LASSO_CTX}
         onClose={vi.fn()}
         onInsertMarkdownBox={onInsertMarkdownBox}
         onSaveStickyNote={vi.fn()}
@@ -115,7 +124,7 @@ describe('GeminiStudyDrawer', () => {
     });
 
     const transport: GeminiDrawerTransport = {
-      mode: 'demo',
+      mode: 'http',
       async transcribe() {
         return { markdown: '', containsMath: false };
       },
@@ -132,11 +141,12 @@ describe('GeminiStudyDrawer', () => {
       <GeminiStudyDrawer
         open
         notebookId={NOTEBOOK_ID}
-        notebookTitle="MATH 301"
+        notebookTitle="Linear Algebra"
         activePageId={PAGE_2_ID}
         activePageNumber={2}
         pages={SAMPLE_PAGES}
         initialAction="explain"
+        lassoContext={{ ...LASSO_CTX, pageId: PAGE_2_ID, pageNumber: 2 }}
         onClose={vi.fn()}
         onInsertMarkdownBox={vi.fn()}
         onSaveStickyNote={onSaveStickyNote}
@@ -166,11 +176,57 @@ describe('GeminiStudyDrawer', () => {
     const onSaveReviewCards = vi.fn();
     const onJumpToPage = vi.fn();
 
+    const transport: GeminiDrawerTransport = {
+      mode: 'http',
+      async transcribe() {
+        return { markdown: '', containsMath: false };
+      },
+      async *explainStream() {
+        yield { type: 'done', inputTokens: 1, outputTokens: 1 };
+      },
+      async studyPrep() {
+        return {
+          summaryMarkdown: '### Summary',
+          candidateCards: [
+            {
+              sourcePageId: PAGE_1_ID,
+              cardType: 'qa',
+              frontMarkdown: 'Q1',
+              backMarkdown: 'A1',
+              tags: ['t1'],
+            },
+            {
+              sourcePageId: PAGE_2_ID,
+              cardType: 'qa',
+              frontMarkdown: 'Q2',
+              backMarkdown: 'A2',
+              tags: ['t2'],
+            },
+            {
+              sourcePageId: PAGE_1_ID,
+              cardType: 'formula',
+              frontMarkdown: 'Q3',
+              backMarkdown: 'A3',
+              tags: ['t3'],
+            },
+          ],
+        };
+      },
+      async *askNotebookStream() {
+        yield { type: 'delta', text: 'See [p. 2] for the derivation.' };
+        yield {
+          type: 'citation',
+          citation: { pageId: PAGE_2_ID, pageNumber: 2, excerpt: 'Derivation' },
+        };
+        yield { type: 'done', inputTokens: 5, outputTokens: 5 };
+      },
+    };
+
     render(
       <GeminiStudyDrawer
         open
         notebookId={NOTEBOOK_ID}
-        notebookTitle="MATH 301"
+        notebookTitle="Linear Algebra"
         activePageId={PAGE_1_ID}
         activePageNumber={1}
         pages={SAMPLE_PAGES}
@@ -180,12 +236,12 @@ describe('GeminiStudyDrawer', () => {
         onSaveStickyNote={vi.fn()}
         onSaveReviewCards={onSaveReviewCards}
         onJumpToPage={onJumpToPage}
+        transport={transport}
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate Study Prep' }));
     const card2Checkbox = await screen.findByRole('checkbox', { name: 'Select card 2' });
-    // Uncheck card 2 so only cards 1 & 3 are saved.
     fireEvent.click(card2Checkbox);
     fireEvent.click(screen.getByRole('button', { name: 'Save Selected to Review Deck' }));
 
@@ -194,7 +250,6 @@ describe('GeminiStudyDrawer', () => {
     expect(savedCards).toHaveLength(2);
     expect(savedCards.every((c) => c.origin === 'gemini_study_prep')).toBe(true);
 
-    // Switch to Ask Notebook and click [p. 2] citation
     fireEvent.click(screen.getByRole('tab', { name: 'Ask Notebook' }));
     fireEvent.change(screen.getByLabelText('Ask Notebook question'), {
       target: { value: 'How are eigenvalues derived?' },
@@ -205,12 +260,105 @@ describe('GeminiStudyDrawer', () => {
     fireEvent.click(citeButton);
     expect(onJumpToPage).toHaveBeenCalledWith(PAGE_2_ID);
   });
+
+  it('shows honest setup-required state when AI is not configured (zero mock responses)', async () => {
+    render(
+      <GeminiStudyDrawer
+        open
+        notebookId={NOTEBOOK_ID}
+        notebookTitle="Linear Algebra"
+        activePageId={PAGE_1_ID}
+        activePageNumber={1}
+        pages={SAMPLE_PAGES}
+        isAuthenticated
+        aiConfigured={false}
+        onClose={vi.fn()}
+        onInsertMarkdownBox={vi.fn()}
+        onSaveStickyNote={vi.fn()}
+        onSaveReviewCards={vi.fn()}
+        onJumpToPage={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Setup required')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/GEMINI_API_KEY/i);
+  });
 });
 
 describe('GoogleIntegrationsModal', () => {
-  it('shows drive.file scope, connects/disconnects, imports from Drive/Docs, and completes backups', async () => {
-    // Force graceful demo mode fallback regardless of jsdom fetch environment.
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status: 404 })));
+  it('shows honest unconfigured state without entering demo mode when backend is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('not configured', { status: 503 })));
+
+    render(
+      <GoogleIntegrationsModal
+        open
+        notebookId={NOTEBOOK_ID}
+        notebookTitle="Linear Algebra"
+        subjectPath="Math"
+        pages={SAMPLE_PAGES}
+        isAuthenticated
+        onClose={vi.fn()}
+        onImportPages={vi.fn()}
+        onBackupComplete={vi.fn()}
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Google Integrations' });
+    expect(dialog.textContent).toContain('drive.file');
+    expect(dialog.textContent).not.toContain('Demo');
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('status').textContent).toMatch(/not configured/i);
+    });
+    expect(within(dialog).getByRole('button', { name: 'Connect Google Drive' }).hasAttribute('disabled')).toBe(true);
+    expect(within(dialog).getByRole('button', { name: 'Import from Drive' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('uses real API responses for Drive/Docs import, backup, and disconnect when connected', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/integrations/google/status')) {
+        return new Response(JSON.stringify({ connected: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/integrations/google/drive/import')) {
+        return new Response(
+          JSON.stringify({ assetId: 'a'.repeat(64), mimeType: 'application/pdf', filename: 'Lecture.pdf' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/integrations/google/drive/export-pdf')) {
+        return new Response(JSON.stringify({ driveFileId: 'drv-123', mode: 'created' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/api/integrations/google/docs/export')) {
+        return new Response(
+          JSON.stringify({ googleDocId: 'doc-9', documentUrl: 'https://docs.google.com/document/d/doc-9/edit' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/integrations/google/docs/import')) {
+        return new Response(
+          JSON.stringify({
+            title: 'Imported Guide',
+            pages: [{ page: SAMPLE_PAGES[0] }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/api/integrations/google/disconnect')) {
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('not found', { status: 404 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
 
     const onImportPages = vi.fn();
     const onBackupComplete = vi.fn();
@@ -220,45 +368,38 @@ describe('GoogleIntegrationsModal', () => {
         open
         notebookId={NOTEBOOK_ID}
         notebookTitle="Linear Algebra"
-        subjectPath="Fall/MATH 301"
+        subjectPath="Math"
         pages={SAMPLE_PAGES}
+        isAuthenticated
         onClose={vi.fn()}
         onImportPages={onImportPages}
         onBackupComplete={onBackupComplete}
+        buildFlattenedPdfBytes={async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])}
       />,
     );
 
     const dialog = screen.getByRole('dialog', { name: 'Google Integrations' });
-    expect(dialog.textContent).toContain('drive.file');
-
     await waitFor(() => {
-      expect(within(dialog).getByRole('status').textContent).toMatch(/demo mode/i);
+      expect(within(dialog).getByRole('button', { name: 'Disconnect & Revoke' })).toBeTruthy();
     });
 
-    // Actions stay disabled until connected.
-    expect(within(dialog).getByRole('button', { name: 'Import from Drive' }).hasAttribute('disabled')).toBe(true);
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect Google Drive' }));
-    expect(within(dialog).getByRole('button', { name: 'Disconnect & Revoke' })).toBeTruthy();
-
-    // Drive import
+    fireEvent.change(within(dialog).getByLabelText('Drive file ID'), { target: { value: 'real-file-1' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import from Drive' }));
     await waitFor(() => expect(onImportPages).toHaveBeenCalledTimes(1));
 
-    // Initial backup + subsequent revision update
     fireEvent.click(within(dialog).getByRole('button', { name: 'Backup PDF to Drive' }));
-    await waitFor(() => expect(onBackupComplete).toHaveBeenCalledTimes(1));
-    expect(within(dialog).getByRole('button', { name: 'Update Drive Backup Revision' })).toBeTruthy();
+    await waitFor(() => expect(onBackupComplete).toHaveBeenCalledWith('drv-123'));
 
-    // Google Docs export & import
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export to Google Docs' }));
     expect(await within(dialog).findByRole('link', { name: 'Open exported doc' })).toBeTruthy();
 
+    fireEvent.change(within(dialog).getByLabelText('Google Doc ID'), { target: { value: 'real-doc-1' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import Google Doc' }));
     await waitFor(() => expect(onImportPages).toHaveBeenCalledTimes(2));
 
-    // Disconnect & revoke
     fireEvent.click(within(dialog).getByRole('button', { name: 'Disconnect & Revoke' }));
-    expect(within(dialog).getByRole('button', { name: 'Connect Google Drive' })).toBeTruthy();
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Connect Google Drive' })).toBeTruthy();
+    });
   });
 });

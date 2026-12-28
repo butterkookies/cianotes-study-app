@@ -28,18 +28,8 @@ import {
 import { CoverStudioModal } from '../features/cover-studio/CoverStudioModal.js';
 import type { CoverArtDrawable } from '../features/cover-studio/coverCompositor.js';
 import { DashboardView } from '../features/dashboard/DashboardView.js';
-import {
-  DEMO_USER_ID,
-  createInitialFolders,
-  createInitialNotebooks,
-  createInitialPagesByNotebook,
-  sortPagesByIndex,
-} from '../features/dashboard/sampleData.js';
 import { GeminiStudyDrawer } from '../features/gemini-drawer/GeminiStudyDrawer.js';
-import {
-  createDemoGeminiTransport,
-  createHttpGeminiTransport,
-} from '../features/gemini-drawer/transport.js';
+import { createHttpGeminiTransport } from '../features/gemini-drawer/transport.js';
 import {
   GoogleIntegrationsModal,
   type DocExportSection,
@@ -55,6 +45,7 @@ import {
   deleteNotebookFromServer,
   deleteNotebookLocal,
   fetchServerLibrary,
+  getOrCreateLocalUserId,
   loadLocalBlob,
   loadPersistedWorkspace,
   mergeServerLibrary,
@@ -66,6 +57,7 @@ import {
   saveNotebookPagesLocal,
   savePageElementsLocal,
   saveWorkspaceSnapshotLocal,
+  sortPagesByIndex,
   storeLocalBlob,
   syncReviewCardsWithServer,
   wipeAndCloseUserData,
@@ -79,17 +71,14 @@ import {
   listNotebookCards,
   rateReviewCard,
   saveReviewCards,
-  seedDemoReviewCards,
 } from '../features/review-deck/reviewDeckStore.js';
 import {
-  createSampleStickers,
   createUuid,
   loadUserStickers,
   saveUserStickers,
 } from '../features/stickers/stickerStore.js';
 import { StudyWorkspaceView } from '../features/workspace/StudyWorkspaceView.js';
 import {
-  createInitialWorkspaceElements,
   createMarkdownBoxElement,
   createStickyNoteElement,
   nextElementIndex,
@@ -153,9 +142,9 @@ const DEFAULT_NEW_COVER: CoverSpec = {
   colorToken: '#DFD3BE',
   spineColorToken: '#2C2A27',
   label: {
-    courseCode: 'COURSE',
-    title: 'Untitled Study Notebook',
-    term: 'Fall 2026',
+    courseCode: '',
+    title: '',
+    term: '',
     position: 'middle-band',
     style: 'paper-label',
   },
@@ -184,27 +173,22 @@ type CoverModalState =
 const FOLDER_COLOR_TOKENS = ['#524E47', '#4A6B53', '#273445', '#9A5236', '#767168'] as const;
 
 export function CiaNotesApp({
-  userId = DEMO_USER_ID,
+  userId,
   pendingPwaRegistration = null,
   onDismissPwaUpdate,
   renderGeminiDrawer,
   renderGoogleModal,
 }: CiaNotesAppProps): React.JSX.Element {
-  const [activeUserId, setActiveUserId] = useState<string>(userId);
+  const defaultLocalUserId = useMemo(() => userId ?? getOrCreateLocalUserId(), [userId]);
+  const [activeUserId, setActiveUserId] = useState<string>(defaultLocalUserId);
   const [apiHealth, setApiHealth] = useState<ApiHealthResult>({ available: false });
   const [authSession, setAuthSession] = useState<AuthSessionPayload | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('offline');
 
-  const [folders, setFolders] = useState<Folder[]>(() =>
-    userId === DEMO_USER_ID ? createInitialFolders() : [],
-  );
-  const [notebooks, setNotebooks] = useState<NotebookSummary[]>(() =>
-    userId === DEMO_USER_ID ? createInitialNotebooks() : [],
-  );
-  const [pagesByNotebook, setPagesByNotebook] = useState<Record<string, PageDescriptor[]>>(() =>
-    userId === DEMO_USER_ID ? createInitialPagesByNotebook() : {},
-  );
+  const [folders, setFolders] = useState<Folder[]>([]);
+  const [notebooks, setNotebooks] = useState<NotebookSummary[]>([]);
+  const [pagesByNotebook, setPagesByNotebook] = useState<Record<string, PageDescriptor[]>>({});
   const [customArtByNotebookId, setCustomArtByNotebookId] = useState<
     Record<string, CoverArtDrawable | undefined>
   >({});
@@ -226,10 +210,7 @@ export function CiaNotesApp({
   }, []);
 
   // Stickers & binary asset preview URLs (OPFS-backed)
-  const [stickers, setStickers] = useState<UserSticker[]>(() => [
-    ...createSampleStickers(userId),
-    ...loadUserStickers(userId),
-  ]);
+  const [stickers, setStickers] = useState<UserSticker[]>(() => loadUserStickers(defaultLocalUserId));
   const [stickerPreviewUrls, setStickerPreviewUrls] = useState<Record<string, string>>({});
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string>>({});
   const createdObjectUrlsRef = useRef<Set<string>>(new Set());
@@ -263,10 +244,10 @@ export function CiaNotesApp({
 
   // Sync external `userId` prop changes while signed out.
   useEffect(() => {
-    if (!authSession && userId !== activeUserId) {
-      setActiveUserId(userId);
+    if (!authSession && defaultLocalUserId !== activeUserId) {
+      setActiveUserId(defaultLocalUserId);
     }
-  }, [userId, authSession, activeUserId]);
+  }, [defaultLocalUserId, authSession, activeUserId]);
 
   // Cleanup created object URLs on unmount.
   useEffect(() => {
@@ -338,7 +319,7 @@ export function CiaNotesApp({
         let nextNotebooks = persisted.notebooks;
         let nextPages = persisted.pagesByNotebook;
         let nextElements = persisted.elementsByNotebook;
-        let shouldApply = persisted.hasPersistedData || targetUserId !== DEMO_USER_ID;
+        let shouldApply = true;
 
         if (authSession && authSession.user.id === targetUserId && apiHealth.available) {
           const serverLibrary = await fetchServerLibrary();
@@ -373,10 +354,7 @@ export function CiaNotesApp({
       }
     };
 
-    setStickers([
-      ...createSampleStickers(targetUserId),
-      ...loadUserStickers(targetUserId),
-    ]);
+    setStickers(loadUserStickers(targetUserId));
     void hydrate();
 
     return () => {
@@ -511,17 +489,11 @@ export function CiaNotesApp({
     registerBlobPreviewUrl,
   ]);
 
-  // Seed & load due review counts for all notebooks from CiaNotesDexieDb
+  // Load due review counts for all notebooks from CiaNotesDexieDb
   useEffect(() => {
     let cancelled = false;
     const syncAll = async () => {
       try {
-        for (const nb of notebooks) {
-          const nbPages = sortPagesByIndex(pagesByNotebook[nb.id] ?? []);
-          if (activeUserId === DEMO_USER_ID) {
-            await seedDemoReviewCards(activeUserId, nb.id, nbPages);
-          }
-        }
         const counts = await getDueCountsByNotebook(
           activeUserId,
           notebooks.map((n) => n.id),
@@ -539,22 +511,14 @@ export function CiaNotesApp({
     };
   }, [activeUserId, notebooks.length]);
 
-  // Load active notebook cards & initialize demo canvas elements when absent
+  // Load active notebook cards from Dexie
   useEffect(() => {
     if (!activeNotebook) return;
     const nbId = activeNotebook.id;
-    const nbPages = sortPagesByIndex(pagesByNotebookRef.current[nbId] ?? []);
-
-    setElementsByNotebook((prev) =>
-      prev[nbId] ? prev : { ...prev, [nbId]: createInitialWorkspaceElements(nbId, nbPages) },
-    );
 
     let cancelled = false;
     const loadCards = async () => {
       try {
-        if (activeUserId === DEMO_USER_ID) {
-          await seedDemoReviewCards(activeUserId, nbId, nbPages);
-        }
         const list = await listNotebookCards(activeUserId, nbId);
         const counts = await getDueCountsByNotebook(activeUserId, [nbId]);
         if (!cancelled) {
@@ -765,9 +729,13 @@ export function CiaNotesApp({
       const targetId = coverModal.notebookId;
       const existing = notebooksRef.current.find((nb) => nb.id === targetId);
       if (existing) {
+        const fullTitle = spec.label.courseCode
+          ? `${spec.label.courseCode} ${spec.label.title}`.trim()
+          : spec.label.title;
         const updated: NotebookSummary = {
           ...existing,
           folderId: coverModal.folderId,
+          title: fullTitle,
           coverSpec: spec,
           updatedAt: nowIso,
         };
@@ -1005,7 +973,7 @@ export function CiaNotesApp({
     }
     const signingOutUserId = authSession?.user.id ?? null;
     await signOut();
-    if (signingOutUserId && signingOutUserId !== DEMO_USER_ID) {
+    if (signingOutUserId) {
       try {
         await wipeAndCloseUserData(signingOutUserId);
       } catch {
@@ -1014,12 +982,12 @@ export function CiaNotesApp({
     }
     mutationVersionRef.current = 0;
     setAuthSession(null);
-    setActiveUserId(userId);
+    setActiveUserId(defaultLocalUserId);
     setActiveNotebookId(null);
     setNotebookTab('overview');
-    setFolders(userId === DEMO_USER_ID ? createInitialFolders() : []);
-    setNotebooks(userId === DEMO_USER_ID ? createInitialNotebooks() : []);
-    setPagesByNotebook(userId === DEMO_USER_ID ? createInitialPagesByNotebook() : {});
+    setFolders([]);
+    setNotebooks([]);
+    setPagesByNotebook({});
     setElementsByNotebook({});
     setCardsByNotebook({});
     setDueCountsByNotebook({});
@@ -1048,14 +1016,7 @@ export function CiaNotesApp({
     ? (dueCountsByNotebook[activeNotebook.id] ?? activeNotebook.dueReviewCount)
     : 0;
 
-  const geminiTransport = useMemo(() => {
-    if (authSession && apiHealth.available && apiHealth.capabilities?.gemini) {
-      return createHttpGeminiTransport();
-    }
-    return createDemoGeminiTransport(
-      activeNotebook ? { notebookTitle: activeNotebook.title } : undefined,
-    );
-  }, [authSession, apiHealth.available, apiHealth.capabilities?.gemini, activeNotebook?.title]);
+  const geminiTransport = useMemo(() => createHttpGeminiTransport(), []);
 
   const buildDocSections = useCallback((): DocExportSection[] => {
     if (!activeNotebook) return [];
@@ -1159,7 +1120,7 @@ export function CiaNotesApp({
               onJumpHighlightClear={handleJumpHighlightClear}
               onActivePageChange={(pageId) => {
                 const existing = notebooksRef.current.find((nb) => nb.id === activeNotebook.id);
-                if (!existing) return;
+                if (!existing || existing.lastOpenedPageId === pageId) return;
                 const updated: NotebookSummary = { ...existing, lastOpenedPageId: pageId };
                 setNotebooks((prev) =>
                   prev.map((nb) => (nb.id === activeNotebook.id ? updated : nb)),
@@ -1436,7 +1397,12 @@ export function CiaNotesApp({
           return renderGeminiDrawer ? (
             renderGeminiDrawer(geminiProps)
           ) : (
-            <GeminiStudyDrawer {...geminiProps} transport={geminiTransport} />
+            <GeminiStudyDrawer
+              {...geminiProps}
+              transport={geminiTransport}
+              isAuthenticated={Boolean(authSession)}
+              aiConfigured={Boolean(apiHealth.available && apiHealth.capabilities?.gemini)}
+            />
           );
         })()}
 
