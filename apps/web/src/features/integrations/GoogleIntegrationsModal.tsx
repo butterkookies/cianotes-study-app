@@ -34,8 +34,6 @@ function uint8ToBase64(bytes: Uint8Array): string {
 }
 
 const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const DEMO_SHA_PDF = 'b'.repeat(64);
-const MINIMAL_PDF_BASE64 = 'JVBERi0xLjQKJSBjaWFub3RlcyBkZW1vCg==';
 
 function createUuid(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -65,22 +63,6 @@ function makeImportedPaperPages(
   }));
 }
 
-function makeImportedPdfPage(): Extract<PageDescriptor, { kind: 'pdf' }> {
-  return {
-    pageId: createUuid(),
-    kind: 'pdf',
-    index: 'd0001',
-    sourceAssetId: DEMO_SHA_PDF,
-    sourcePageIndex: 0,
-    pdfRotationDelta: 0,
-    widthPt: PAPER_DIMENSIONS_PT.SLIDE_16_9.w,
-    heightPt: PAPER_DIMENSIONS_PT.SLIDE_16_9.h,
-    bookmarked: false,
-    hasAnnotations: false,
-    thumbRev: 0,
-  };
-}
-
 export function GoogleIntegrationsModal({
   open,
   notebookId,
@@ -95,14 +77,14 @@ export function GoogleIntegrationsModal({
   isAuthenticated,
 }: GoogleIntegrationsModalProps): React.JSX.Element | null {
   const [connected, setConnected] = useState(false);
-  const [demoMode, setDemoMode] = useState(false);
+  const [available, setAvailable] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [driveFileIdInput, setDriveFileIdInput] = useState('drive-lecture-slide-01');
+  const [driveFileIdInput, setDriveFileIdInput] = useState('');
   const [lastBackupFileId, setLastBackupFileId] = useState<string | null>(null);
-  const [docIdInput, setDocIdInput] = useState('study-guide-doc-01');
+  const [docIdInput, setDocIdInput] = useState('');
   const [docTemplate, setDocTemplate] = useState<'cornell' | 'ruled' | 'blank'>('cornell');
   const [exportedDocUrl, setExportedDocUrl] = useState<string | null>(null);
 
@@ -124,7 +106,7 @@ export function GoogleIntegrationsModal({
 
     if (isAuthenticated === false) {
       setConnected(false);
-      setDemoMode(false);
+      setAvailable(false);
       setStatusMessage('Sign in to link Google Drive and enable cloud backups.');
       return () => {
         cancelled = true;
@@ -140,30 +122,35 @@ export function GoogleIntegrationsModal({
         if (cancelled) return;
         if (res.status === 401) {
           setConnected(false);
-          setDemoMode(false);
+          setAvailable(false);
           setStatusMessage('Sign in to link Google Drive and enable cloud backups.');
           return;
         }
         if (res.status === 403 || res.status === 404 || res.status === 503) {
-          setDemoMode(true);
-          setStatusMessage('Local demo mode — backend Google integration endpoint is not attached.');
+          setConnected(false);
+          setAvailable(false);
+          setStatusMessage(
+            'Google Drive & Docs integration is not configured on this server. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_OAUTH_KEK_V1 to enable it.',
+          );
           return;
         }
         if (res.ok) {
           const contentType = res.headers.get('content-type') ?? '';
           if (!contentType.includes('application/json')) {
-            setDemoMode(true);
-            setStatusMessage('Local demo mode — backend Google integration endpoint is not attached.');
+            setConnected(false);
+            setAvailable(false);
+            setStatusMessage('Google integration API returned an unexpected response.');
             return;
           }
           const data = (await res.json()) as { connected?: boolean };
           setConnected(Boolean(data.connected));
-          setDemoMode(false);
+          setAvailable(true);
         }
       } catch {
         if (cancelled) return;
-        setDemoMode(true);
-        setStatusMessage('Local demo mode — backend Google integration endpoint is unreachable.');
+        setConnected(false);
+        setAvailable(false);
+        setStatusMessage('Unable to reach the Google integration API.');
       }
     };
 
@@ -187,32 +174,31 @@ export function GoogleIntegrationsModal({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (demoMode) {
-        setConnected(true);
-        setStatusMessage('Connected in local demo mode with non-restricted drive.file scope.');
-        return;
-      }
       const res = await fetch('/api/integrations/google/auth-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ scopes: [DRIVE_FILE_SCOPE] }),
       });
-      if (res.status === 404 || res.status === 503) {
-        setDemoMode(true);
-        setConnected(true);
-        setStatusMessage('Connected in local demo mode with drive.file scope.');
-        return;
-      }
       if (!res.ok) {
-        throw new Error(`Unable to start Google authorization (${res.status})`);
+        if (res.status === 401) {
+          throw new Error('Sign in before connecting Google Drive.');
+        }
+        if (res.status === 404 || res.status === 503) {
+          throw new Error('Google Drive integration is not configured on this server.');
+        }
+        throw new Error(`Unable to start Google authorization (${res.status}).`);
+      }
+      const data = (await res.json().catch(() => ({}))) as { url?: string; authUrl?: string };
+      const redirectUrl = data.authUrl ?? data.url;
+      if (redirectUrl && /^https:\/\//i.test(redirectUrl)) {
+        window.location.assign(redirectUrl);
+        return;
       }
       setConnected(true);
       setStatusMessage('Google Drive authorization initiated (drive.file).');
-    } catch {
-      setDemoMode(true);
-      setConnected(true);
-      setStatusMessage('Connected in local demo mode with drive.file scope.');
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to start Google authorization.');
     } finally {
       setBusy(false);
     }
@@ -223,14 +209,12 @@ export function GoogleIntegrationsModal({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (!demoMode) {
-        const res = await fetch('/api/integrations/google/disconnect', {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (!res.ok && res.status !== 404 && res.status !== 503) {
-          throw new Error(`Disconnect failed (${res.status})`);
-        }
+      const res = await fetch('/api/integrations/google/disconnect', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        throw new Error(`Disconnect failed (${res.status}).`);
       }
       setConnected(false);
       setLastBackupFileId(null);
@@ -253,45 +237,44 @@ export function GoogleIntegrationsModal({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (!demoMode) {
-        const res = await fetch('/api/integrations/google/drive/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            driveFileId: fileId,
-            notebookId,
-            insertAfterPageId: null,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            assetId: string;
-            mimeType: string;
-            filename: string;
-          };
-          const imported: PageDescriptor[] =
-            data.mimeType === 'application/pdf'
-              ? [
-                  {
-                    ...makeImportedPdfPage(),
-                    sourceAssetId: data.assetId,
-                  },
-                ]
-              : makeImportedPaperPages(1, 'blank');
-          onImportPages(imported, data.filename);
-          setStatusMessage(`Imported "${data.filename}" from Google Drive.`);
-          return;
-        }
-        if (res.status !== 404 && res.status !== 503) {
-          throw new Error(`Drive import failed (${res.status})`);
-        }
-        setDemoMode(true);
+      const res = await fetch('/api/integrations/google/drive/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          driveFileId: fileId,
+          notebookId,
+          insertAfterPageId: null,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Drive import failed (${res.status}).`);
       }
-
-      const demoPages = [makeImportedPdfPage()];
-      onImportPages(demoPages, `${fileId}.pdf`);
-      setStatusMessage(`Imported 1 slide page from Google Drive (${fileId}.pdf).`);
+      const data = (await res.json()) as {
+        assetId: string;
+        mimeType: string;
+        filename: string;
+      };
+      const imported: PageDescriptor[] =
+        data.mimeType === 'application/pdf'
+          ? [
+              {
+                pageId: createUuid(),
+                kind: 'pdf',
+                index: 'd0001',
+                sourceAssetId: data.assetId,
+                sourcePageIndex: 0,
+                pdfRotationDelta: 0,
+                widthPt: PAPER_DIMENSIONS_PT.SLIDE_16_9.w,
+                heightPt: PAPER_DIMENSIONS_PT.SLIDE_16_9.h,
+                bookmarked: false,
+                hasAnnotations: false,
+                thumbRev: 0,
+              },
+            ]
+          : makeImportedPaperPages(1, 'blank');
+      onImportPages(imported, data.filename);
+      setStatusMessage(`Imported "${data.filename}" from Google Drive.`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Drive import failed.');
     } finally {
@@ -300,55 +283,39 @@ export function GoogleIntegrationsModal({
   };
 
   const handleDriveBackup = async () => {
+    if (!buildFlattenedPdfBytes) {
+      setErrorMessage('PDF export builder is not available for this notebook.');
+      return;
+    }
     setBusy(true);
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (!demoMode) {
-        let pdfSha = DEMO_SHA_PDF;
-        let pdfBase64 = MINIMAL_PDF_BASE64;
-        if (buildFlattenedPdfBytes) {
-          const pdfBytes = await buildFlattenedPdfBytes();
-          pdfSha = await sha256Hex(pdfBytes);
-          pdfBase64 = uint8ToBase64(pdfBytes);
-        }
-        const res = await fetch('/api/integrations/google/drive/export-pdf', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            notebookId,
-            subjectPath,
-            title: notebookTitle,
-            flattenedPdfSha256: pdfSha,
-            pdfBase64,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { driveFileId: string; mode: 'created' | 'updated' };
-          setLastBackupFileId(data.driveFileId);
-          onBackupComplete?.(data.driveFileId);
-          setStatusMessage(
-            data.mode === 'updated'
-              ? `Updated backup revision at ${backupPath}.`
-              : `Created initial backup at ${backupPath}.`,
-          );
-          return;
-        }
-        if (res.status !== 404 && res.status !== 503) {
-          throw new Error(`Drive backup failed (${res.status})`);
-        }
-        setDemoMode(true);
+      const pdfBytes = await buildFlattenedPdfBytes();
+      const pdfSha = await sha256Hex(pdfBytes);
+      const pdfBase64 = uint8ToBase64(pdfBytes);
+      const res = await fetch('/api/integrations/google/drive/export-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          notebookId,
+          subjectPath,
+          title: notebookTitle,
+          flattenedPdfSha256: pdfSha,
+          pdfBase64,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Drive backup failed (${res.status}).`);
       }
-
-      const isUpdate = lastBackupFileId !== null;
-      const driveFileId = lastBackupFileId ?? `drive-backup-${notebookId.slice(0, 8)}`;
-      setLastBackupFileId(driveFileId);
-      onBackupComplete?.(driveFileId);
+      const data = (await res.json()) as { driveFileId: string; mode: 'created' | 'updated' };
+      setLastBackupFileId(data.driveFileId);
+      onBackupComplete?.(data.driveFileId);
       setStatusMessage(
-        isUpdate
-          ? `Updated Drive revision (${driveFileId}) at ${backupPath}.`
-          : `Backed up ${pages.length} page(s) to ${backupPath}.`,
+        data.mode === 'updated'
+          ? `Updated backup revision at ${backupPath}.`
+          : `Created initial backup at ${backupPath}.`,
       );
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Drive backup failed.');
@@ -362,35 +329,25 @@ export function GoogleIntegrationsModal({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (!demoMode) {
-        const sections = buildDocSections ? buildDocSections() : undefined;
-        const res = await fetch('/api/integrations/google/docs/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            notebookId,
-            pageIds: pages.length > 0 ? pages.map((p) => p.pageId) : [createUuid()],
-            title: notebookTitle,
-            includeDiagramCrops: true,
-            ...(sections ? { sections } : {}),
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { googleDocId: string; documentUrl: string };
-          setExportedDocUrl(data.documentUrl);
-          setStatusMessage(`Exported "${notebookTitle}" to Google Docs.`);
-          return;
-        }
-        if (res.status !== 404 && res.status !== 503) {
-          throw new Error(`Google Docs export failed (${res.status})`);
-        }
-        setDemoMode(true);
+      const sections = buildDocSections ? buildDocSections() : undefined;
+      const res = await fetch('/api/integrations/google/docs/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          notebookId,
+          pageIds: pages.length > 0 ? pages.map((p) => p.pageId) : [createUuid()],
+          title: notebookTitle,
+          includeDiagramCrops: true,
+          ...(sections ? { sections } : {}),
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Google Docs export failed (${res.status}).`);
       }
-
-      const demoDocId = `doc-${notebookId.slice(0, 8)}`;
-      setExportedDocUrl(`https://docs.google.com/document/d/${demoDocId}/edit`);
-      setStatusMessage(`Exported ${pages.length} page(s) to Google Docs (demo preview).`);
+      const data = (await res.json()) as { googleDocId: string; documentUrl: string };
+      setExportedDocUrl(data.documentUrl);
+      setStatusMessage(`Exported "${notebookTitle}" to Google Docs.`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Google Docs export failed.');
     } finally {
@@ -408,36 +365,26 @@ export function GoogleIntegrationsModal({
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      if (!demoMode) {
-        const res = await fetch('/api/integrations/google/docs/import', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            googleDocId: docId,
-            notebookId,
-            templateId: docTemplate,
-          }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as {
-            title: string;
-            pages: Array<{ page: PageDescriptor }>;
-          };
-          const imported = data.pages.map((entry) => entry.page);
-          onImportPages(imported, data.title);
-          setStatusMessage(`Imported ${imported.length} ${docTemplate} page(s) from "${data.title}".`);
-          return;
-        }
-        if (res.status !== 404 && res.status !== 503) {
-          throw new Error(`Google Docs import failed (${res.status})`);
-        }
-        setDemoMode(true);
+      const res = await fetch('/api/integrations/google/docs/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          googleDocId: docId,
+          notebookId,
+          templateId: docTemplate,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Google Docs import failed (${res.status}).`);
       }
-
-      const demoPages = makeImportedPaperPages(2, docTemplate);
-      onImportPages(demoPages, `Google Doc: ${docId}`);
-      setStatusMessage(`Imported ${demoPages.length} ${docTemplate} study pages from Google Docs.`);
+      const data = (await res.json()) as {
+        title: string;
+        pages: Array<{ page: PageDescriptor }>;
+      };
+      const imported = data.pages.map((entry) => entry.page);
+      onImportPages(imported, data.title);
+      setStatusMessage(`Imported ${imported.length} ${docTemplate} page(s) from "${data.title}".`);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Google Docs import failed.');
     } finally {
@@ -496,7 +443,7 @@ export function GoogleIntegrationsModal({
               Google Integrations
             </h2>
             <Badge variant="ok">drive.file</Badge>
-            {demoMode && <Badge>Demo</Badge>}
+            {!available && <Badge variant="warn">Not connected</Badge>}
           </div>
           <Button
             variant="ghost"
@@ -535,7 +482,7 @@ export function GoogleIntegrationsModal({
                 Disconnect & Revoke
               </Button>
             ) : (
-              <Button variant="primary" size="sm" onClick={handleConnect} disabled={busy}>
+              <Button variant="primary" size="sm" onClick={handleConnect} disabled={busy || !available}>
                 Connect Google Drive
               </Button>
             )}

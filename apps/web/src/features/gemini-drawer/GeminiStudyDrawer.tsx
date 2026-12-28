@@ -14,7 +14,7 @@ import type {
   ReviewCardType,
 } from '@cianotes/shared-types';
 import { X } from 'lucide-react';
-import { createDemoGeminiTransport, type GeminiDrawerTransport } from './transport.js';
+import { createHttpGeminiTransport, type GeminiDrawerTransport } from './transport.js';
 
 export type GeminiDrawerAction = 'transcribe' | 'explain' | 'study-prep' | 'ask-notebook';
 
@@ -50,6 +50,8 @@ export interface GeminiStudyDrawerProps {
   ) => void;
   onJumpToPage: (pageId: string) => void;
   transport?: GeminiDrawerTransport;
+  isAuthenticated?: boolean;
+  aiConfigured?: boolean;
 }
 
 const DRAWER_TABS: readonly TabItem<GeminiDrawerAction>[] = [
@@ -58,8 +60,6 @@ const DRAWER_TABS: readonly TabItem<GeminiDrawerAction>[] = [
   { id: 'study-prep', label: 'Study Prep' },
   { id: 'ask-notebook', label: 'Ask Notebook' },
 ];
-
-const PLACEHOLDER_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function safeRenderMarkdown(markdown: string): string {
   try {
@@ -93,11 +93,22 @@ export function GeminiStudyDrawer({
   onSaveReviewCards,
   onJumpToPage,
   transport,
+  isAuthenticated,
+  aiConfigured,
 }: GeminiStudyDrawerProps): React.JSX.Element | null {
   const effectiveTransport = useMemo(
-    () => transport ?? createDemoGeminiTransport({ notebookTitle }),
-    [transport, notebookTitle],
+    () => transport ?? createHttpGeminiTransport(),
+    [transport],
   );
+  const aiUnavailableMessage = useMemo(() => {
+    if (isAuthenticated === false) {
+      return 'Sign in to use AI Study.';
+    }
+    if (aiConfigured === false) {
+      return 'AI Study is not configured. Set GEMINI_API_KEY on the API server to enable Gemini requests.';
+    }
+    return null;
+  }, [isAuthenticated, aiConfigured]);
 
   const [activeTab, setActiveTab] = useState<GeminiDrawerAction>(initialAction);
   const [deepDerivation, setDeepDerivation] = useState(false);
@@ -179,8 +190,16 @@ export function GeminiStudyDrawer({
   const targetPageNum = lassoContext?.pageNumber ?? activePageNumber;
 
   const runTranscribe = async () => {
+    if (aiUnavailableMessage) {
+      setErrorMsg(aiUnavailableMessage);
+      return;
+    }
     if (!targetPageId) {
       setErrorMsg('Open a notebook page before transcribing.');
+      return;
+    }
+    if (!lassoContext?.lassoPngBase64) {
+      setErrorMsg('Use the Lasso tool to select handwriting on the page before transcribing.');
       return;
     }
     setLoading(true);
@@ -190,8 +209,8 @@ export function GeminiStudyDrawer({
       const result = await effectiveTransport.transcribe({
         notebookId,
         pageId: targetPageId,
-        lassoPngBase64: lassoContext?.lassoPngBase64 ?? PLACEHOLDER_PNG_BASE64,
-        slideVocabularyContext: lassoContext?.slideText ?? '',
+        lassoPngBase64: lassoContext.lassoPngBase64,
+        slideVocabularyContext: lassoContext.slideText ?? '',
       });
       setTranscribeMd(result.markdown);
       setStatusMsg(result.containsMath ? 'Transcribed with math formatting.' : 'Transcribed.');
@@ -203,8 +222,16 @@ export function GeminiStudyDrawer({
   };
 
   const runExplain = async () => {
+    if (aiUnavailableMessage) {
+      setErrorMsg(aiUnavailableMessage);
+      return;
+    }
     if (!targetPageId) {
       setErrorMsg('Open a notebook page before running Explain.');
+      return;
+    }
+    if (!lassoContext?.lassoPngBase64) {
+      setErrorMsg('Use the Lasso tool to select content on the page before running Explain.');
       return;
     }
     setLoading(true);
@@ -216,8 +243,8 @@ export function GeminiStudyDrawer({
       for await (const event of effectiveTransport.explainStream({
         notebookId,
         pageId: targetPageId,
-        lassoPngBase64: lassoContext?.lassoPngBase64 ?? PLACEHOLDER_PNG_BASE64,
-        pagesContext: lassoContext?.slideText ?? '',
+        lassoPngBase64: lassoContext.lassoPngBase64,
+        pagesContext: lassoContext.slideText ?? '',
         deepDerivation,
         userPrompt: explainPrompt.trim() || undefined,
       })) {
@@ -237,6 +264,10 @@ export function GeminiStudyDrawer({
   };
 
   const runStudyPrep = async () => {
+    if (aiUnavailableMessage) {
+      setErrorMsg(aiUnavailableMessage);
+      return;
+    }
     const pageIds = pages.map((p) => p.pageId);
     if (pageIds.length === 0) {
       setErrorMsg('Add at least one page before generating Study Prep cards.');
@@ -266,6 +297,10 @@ export function GeminiStudyDrawer({
   };
 
   const runAskNotebook = async () => {
+    if (aiUnavailableMessage) {
+      setErrorMsg(aiUnavailableMessage);
+      return;
+    }
     const trimmed = question.trim();
     if (!trimmed) {
       setErrorMsg('Enter a question about this notebook.');
@@ -377,7 +412,7 @@ export function GeminiStudyDrawer({
           >
             AI Study
           </h2>
-          {effectiveTransport.mode === 'demo' && <Badge>Demo</Badge>}
+          {aiUnavailableMessage && <Badge variant="warn">Setup required</Badge>}
         </div>
         <Button
           variant="ghost"
@@ -431,6 +466,23 @@ export function GeminiStudyDrawer({
           gap: '12px',
         }}
       >
+        {aiUnavailableMessage && (
+          <div
+            role="status"
+            style={{
+              padding: '8px 10px',
+              border: '1px solid var(--cia-border-strong)',
+              borderRadius: '2px',
+              backgroundColor: 'var(--cia-bg-surface-subtle)',
+              color: 'var(--cia-text-secondary)',
+              fontSize: '12px',
+              lineHeight: 1.45,
+            }}
+          >
+            {aiUnavailableMessage}
+          </div>
+        )}
+
         {errorMsg && (
           <div
             role="alert"

@@ -10,18 +10,38 @@ import {
   type ReviewCard,
 } from '@cianotes/shared-types';
 import { OpfsBlobVault, wipeUserLocalData } from '@cianotes/sync-client';
-import {
-  DEMO_USER_ID,
-  createInitialFolders,
-  createInitialNotebooks,
-  createInitialPagesByNotebook,
-  sortPagesByIndex,
-} from '../dashboard/sampleData.js';
 import { closeReviewDeckDb, getReviewDeckDb } from '../review-deck/reviewDeckStore.js';
-import {
-  createInitialWorkspaceElements,
-  type WorkspaceElementsByPage,
-} from '../workspace/workspaceTypes.js';
+import type { WorkspaceElementsByPage } from '../workspace/workspaceTypes.js';
+
+const LOCAL_USER_ID_STORAGE_KEY = 'cianotes.local_user_id';
+const FALLBACK_LOCAL_USER_ID = '00000000-0000-4000-8000-000000000001';
+
+export function sortPagesByIndex(pages: readonly PageDescriptor[]): PageDescriptor[] {
+  return [...pages].sort((a, b) => (a.index < b.index ? -1 : a.index > b.index ? 1 : 0));
+}
+
+export function getOrCreateLocalUserId(): string {
+  const generate = (): string => {
+    if (typeof globalThis.crypto?.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
+    return FALLBACK_LOCAL_USER_ID;
+  };
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return generate();
+    }
+    const existing = window.localStorage.getItem(LOCAL_USER_ID_STORAGE_KEY);
+    if (existing && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existing)) {
+      return existing;
+    }
+    const created = generate();
+    window.localStorage.setItem(LOCAL_USER_ID_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return generate();
+  }
+}
 
 const PAGES_CURSOR_PREFIX = 'nb_pages:';
 const ELEMENTS_CURSOR_PREFIX = 'page_elements:';
@@ -83,49 +103,6 @@ export async function loadPersistedWorkspace(userId: string): Promise<PersistedW
   ]);
 
   if (folders.length === 0 && notebooks.length === 0) {
-    if (userId === DEMO_USER_ID) {
-      const seedFolders = createInitialFolders();
-      const seedNotebooks = createInitialNotebooks();
-      const seedPages = createInitialPagesByNotebook();
-      const seedElements: Record<string, WorkspaceElementsByPage> = {};
-      const now = Date.now();
-      const cursorRows: Array<{ key: string; cursor: string; updatedAt: number }> = [];
-
-      for (const nb of seedNotebooks) {
-        const nbPages = sortPagesByIndex(seedPages[nb.id] ?? []);
-        cursorRows.push({
-          key: `${PAGES_CURSOR_PREFIX}${nb.id}`,
-          cursor: JSON.stringify(nbPages),
-          updatedAt: now,
-        });
-        const initialEls = createInitialWorkspaceElements(nb.id, nbPages);
-        seedElements[nb.id] = initialEls;
-        for (const [pageId, list] of Object.entries(initialEls)) {
-          cursorRows.push({
-            key: `${ELEMENTS_CURSOR_PREFIX}${pageId}`,
-            cursor: JSON.stringify(list),
-            updatedAt: now,
-          });
-        }
-      }
-
-      await db.transaction('rw', db.folders, db.notebooks, db.sync_cursors, async () => {
-        await db.folders.bulkPut(seedFolders);
-        await db.notebooks.bulkPut(seedNotebooks);
-        if (cursorRows.length > 0) {
-          await db.sync_cursors.bulkPut(cursorRows);
-        }
-      });
-
-      return {
-        folders: seedFolders,
-        notebooks: seedNotebooks,
-        pagesByNotebook: seedPages,
-        elementsByNotebook: seedElements,
-        hasPersistedData: false,
-      };
-    }
-
     return {
       folders: [],
       notebooks: [],

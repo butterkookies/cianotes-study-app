@@ -756,6 +756,7 @@ function GifCardOverlay({
         <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
       )}
       <div
+        onPointerDown={(e) => e.stopPropagation()}
         style={{
           position: 'absolute',
           top: 4,
@@ -763,6 +764,7 @@ function GifCardOverlay({
           display: 'flex',
           alignItems: 'center',
           gap: 4,
+          pointerEvents: 'auto',
         }}
       >
         <Badge variant={effectivelyPaused ? 'warn' : 'neutral'}>
@@ -834,6 +836,7 @@ function StickyNoteOverlay({
         data-testid={`sticky-note-${sticky.id}`}
         data-collapsed="true"
         aria-label={`Expand sticky note ${sticky.title || 'note'}`}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           onToggleCollapse();
@@ -857,6 +860,7 @@ function StickyNoteOverlay({
           boxShadow: 'var(--cia-shadow-sheet)',
           fontSize: 9,
           fontWeight: 600,
+          pointerEvents: 'auto',
         }}
         title={sticky.title || 'Sticky Note'}
       >
@@ -869,6 +873,7 @@ function StickyNoteOverlay({
     <div
       data-testid={`sticky-note-${sticky.id}`}
       data-collapsed="false"
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();
@@ -913,6 +918,7 @@ function StickyNoteOverlay({
           className="cia-ws-sticky-collapse-btn"
           aria-label={`Collapse sticky note ${sticky.title || 'note'}`}
           title="Collapse sticky note"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             onToggleCollapse();
@@ -921,6 +927,7 @@ function StickyNoteOverlay({
             border: `1px solid ${stockPalette.border}`,
             backgroundColor: 'rgba(255,255,255,0.52)',
             color: stockPalette.text,
+            pointerEvents: 'auto',
           }}
         >
           <Minus size={10} strokeWidth={2} />
@@ -945,8 +952,10 @@ function StickyNoteOverlay({
         {editing ? (
           <textarea
             aria-label="Sticky note markdown"
+            placeholder="Write a note..."
             value={sticky.markdown}
             autoFocus
+            onPointerDown={(e) => e.stopPropagation()}
             onChange={(e) => onUpdateMarkdown(e.target.value)}
             onBlur={() => setEditing(false)}
             onKeyDown={(e) => {
@@ -1024,6 +1033,7 @@ function MujiTableOverlay({
   return (
     <div
       data-testid={`table-element-${table.id}`}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
         onSelect();
@@ -1075,22 +1085,25 @@ function MujiTableOverlay({
                     }}
                   >
                     {isEditing ? (
-                      <input
+                      <textarea
                         autoFocus
+                        rows={1}
                         aria-label={`Edit table cell row ${r + 1} column ${c + 1}`}
                         defaultValue={cell?.markdown ?? ''}
+                        onPointerDown={(e) => e.stopPropagation()}
                         onBlur={(e) => {
                           onUpdateCell(r, c, e.target.value);
                           setEditingCell(null);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === 'Tab') {
+                          if (e.key === 'Tab') {
                             e.preventDefault();
                             onUpdateCell(r, c, e.currentTarget.value);
-                            const nextCol = e.key === 'Tab' ? c + 1 : c;
-                            const nextRow = e.key === 'Enter' ? r + 1 : r;
-                            if (nextCol < table.colsPt.length && nextRow < table.rowsPt.length) {
-                              setEditingCell({ row: nextRow, col: nextCol });
+                            const nextCol = c + 1;
+                            if (nextCol < table.colsPt.length) {
+                              setEditingCell({ row: r, col: nextCol });
+                            } else if (r + 1 < table.rowsPt.length) {
+                              setEditingCell({ row: r + 1, col: 0 });
                             } else {
                               setEditingCell(null);
                             }
@@ -1106,6 +1119,8 @@ function MujiTableOverlay({
                           background: 'transparent',
                           color: 'inherit',
                           fontSize: 'inherit',
+                          lineHeight: 1.35,
+                          resize: 'vertical',
                           outline: 'none',
                         }}
                       />
@@ -1123,9 +1138,62 @@ function MujiTableOverlay({
   );
 }
 
-function buildLassoPngBase64Stub(): string {
-  // Valid 1x1 transparent PNG base64 fallback when canvas.toDataURL is unavailable (e.g. jsdom).
-  return 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+function captureLassoRegionPngBase64(
+  rectPt: RectPt,
+  elements: readonly CanvasElement[],
+  themeMode: 'light' | 'night',
+): string {
+  if (typeof document === 'undefined') return '';
+  try {
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.min(2048, Math.round(rectPt.w * scale)));
+    canvas.height = Math.max(1, Math.min(2048, Math.round(rectPt.h * scale)));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+    ctx.scale(scale, scale);
+    ctx.fillStyle = themeMode === 'night' ? '#1F1E1C' : '#FAF9F6';
+    ctx.fillRect(0, 0, rectPt.w, rectPt.h);
+    ctx.translate(-rectPt.x, -rectPt.y);
+
+    for (const el of elements) {
+      if (el.isDeleted || el.type !== 'stroke' || el.parentId !== null) continue;
+      let samples: StrokeSample[];
+      try {
+        samples = decodeStrokeToSamples(el);
+      } catch {
+        continue;
+      }
+      const outline = buildStrokeOutline(el.brush, samples, el.sizePt, {
+        nibAngleRad: el.nibAngleRad,
+        capStart: el.capStart,
+        capEnd: el.capEnd,
+      });
+      if (outline.length === 0) continue;
+      const ink = resolveInkColorForTheme(el.colorToken, themeMode);
+      ctx.save();
+      ctx.fillStyle = ink.hex;
+      ctx.globalAlpha = el.brush === 'chisel-highlighter' ? 0.38 : ink.alpha;
+      ctx.beginPath();
+      const first = outline[0];
+      if (first) {
+        ctx.moveTo(first[0], first[1]);
+        for (let i = 1; i < outline.length; i += 1) {
+          const p = outline[i];
+          if (p) ctx.lineTo(p[0], p[1]);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    const dataUrl = canvas.toDataURL('image/png');
+    const commaIdx = dataUrl.indexOf(',');
+    return commaIdx === -1 ? '' : dataUrl.slice(commaIdx + 1);
+  } catch {
+    return '';
+  }
 }
 
 export function StudyWorkspaceView({
@@ -1227,6 +1295,7 @@ export function StudyWorkspaceView({
   const userManuallyZoomedRef = useRef(false);
   const lastScrolledPageIdRef = useRef<string | null>(null);
   const programmaticScrollUntilRef = useRef(0);
+  const strokeCreatedAtRef = useRef<Map<string, number>>(new Map());
 
   const activePageIndex = useMemo(() => {
     if (!activePageId) return 0;
@@ -1612,8 +1681,8 @@ export function StudyWorkspaceView({
       xPt: 220 + ((existing.length * 14) % 120),
       yPt: 96 + ((existing.length * 18) % 140),
       stock: 'kraft',
-      title: 'Quick Note',
-      markdown: 'Tap twice to edit **Markdown** or `$math$`.',
+      title: '',
+      markdown: '',
     });
     updatePageElements(pageId, (list) => [...list, sticky], 'add-sticky');
     setStatusNotice('Added collapsible sticky note.');
@@ -1814,9 +1883,13 @@ export function StudyWorkspaceView({
     return {
       pageId: selectionPageId,
       pageNumber: pIdx === -1 ? 1 : pIdx + 1,
-      lassoPngBase64: buildLassoPngBase64Stub(),
+      lassoPngBase64: captureLassoRegionPngBase64(
+        selectionRectPt,
+        selectedElements,
+        themeMode === 'night' && slideNightMode === 'smart-night' ? 'night' : 'light',
+      ),
       rectPt: selectionRectPt,
-      slideText: mdText || `Selected content from ${notebook.title}, Page ${pIdx === -1 ? 1 : pIdx + 1}.`,
+      slideText: mdText || undefined,
     };
   };
 
@@ -1948,7 +2021,7 @@ export function StudyWorkspaceView({
         yPt: snappedY,
         widthPt: 260,
         heightPt: 64,
-        markdown: 'New note — double-click to edit **Markdown** or `$x^2$`.',
+        markdown: '',
       });
       updatePageElements(page.pageId, (list) => [...list, box], 'add-markdown');
       setEditingMarkdownId(box.id);
@@ -1962,8 +2035,8 @@ export function StudyWorkspaceView({
         xPt,
         yPt,
         stock: 'kraft',
-        title: 'Sticky Note',
-        markdown: 'Double-click to edit.',
+        title: '',
+        markdown: '',
       });
       updatePageElements(page.pageId, (list) => [...list, sticky], 'add-sticky');
       return;
@@ -1977,12 +2050,7 @@ export function StudyWorkspaceView({
         yPt,
         rowsPt: [24, 24],
         colsPt: [96, 96],
-        cells: {
-          [tableCellKey(0, 0)]: { row: 0, col: 0, markdown: '**Column A**', align: 'left' },
-          [tableCellKey(0, 1)]: { row: 0, col: 1, markdown: '**Column B**', align: 'left' },
-          [tableCellKey(1, 0)]: { row: 1, col: 0, markdown: 'Value 1', align: 'left' },
-          [tableCellKey(1, 1)]: { row: 1, col: 1, markdown: 'Value 2', align: 'left' },
-        },
+        cells: {},
       });
       updatePageElements(page.pageId, (list) => [...list, table], 'add-table');
       return;
@@ -2030,6 +2098,21 @@ export function StudyWorkspaceView({
     const rect = e.currentTarget.getBoundingClientRect();
     const xPt = (e.clientX - rect.left) / zoom;
     const yPt = (e.clientY - rect.top) / zoom;
+    const tMs = e.timeStamp || Date.now();
+
+    fsmRef.current.process({
+      kind: 'move',
+      pointerId: e.pointerId,
+      pointerType: (e.pointerType === 'pen' || e.pointerType === 'touch' ? e.pointerType : 'mouse'),
+      x: xPt,
+      y: yPt,
+      tMs,
+      button: e.button,
+      buttons: e.buttons,
+      pressure: e.pressure || 0.5,
+      tiltX: e.tiltX || 0,
+      tiltY: e.tiltY || 0,
+    });
 
     if (lassoDrag && lassoDrag.pageId === page.pageId) {
       setLassoDrag({ ...lassoDrag, currX: xPt, currY: yPt });
@@ -2042,7 +2125,6 @@ export function StudyWorkspaceView({
     }
 
     if (!activeWetStroke || activeWetStroke.pageId !== page.pageId) return;
-    const tMs = e.timeStamp || Date.now();
     const filtered = filterRef.current.filter({ x: xPt, y: yPt, tMs });
     dwellRef.current.push(xPt * zoom, yPt * zoom, tMs);
 
@@ -2268,7 +2350,7 @@ export function StudyWorkspaceView({
           id: el.id,
           pageId: el.pageId,
           locked: el.locked,
-          createdAtMs: 0,
+          createdAtMs: strokeCreatedAtRef.current.get(el.id) ?? 0,
           points: decodeStrokeToSamples(el).map((p) => [p.x, p.y] as Vec2),
         });
       }
@@ -2350,6 +2432,7 @@ export function StudyWorkspaceView({
         samples[0]?.pressure ?? 0.55,
       ),
     });
+    strokeCreatedAtRef.current.set(committed.id, endMs);
     updatePageElements(page.pageId, (list) => [...list, committed], 'add-stroke');
   };
 
@@ -2700,6 +2783,22 @@ export function StudyWorkspaceView({
             </div>
           )}
 
+          <span className="cia-ws-hide-phone">
+            <Button
+              size="sm"
+              variant={allowFingerDraw ? 'primary' : 'secondary'}
+              aria-pressed={allowFingerDraw}
+              title={
+                allowFingerDraw
+                  ? 'Touch input draws ink (switch to Scroll to pan with finger)'
+                  : 'Touch input pans canvas (switch to Draw for finger drawing)'
+              }
+              onClick={() => setAllowFingerDraw((prev) => !prev)}
+            >
+              {allowFingerDraw ? 'Touch: Draw' : 'Touch: Scroll'}
+            </Button>
+          </span>
+
           <Button
             size="sm"
             variant="secondary"
@@ -2992,6 +3091,13 @@ export function StudyWorkspaceView({
               const hasSelectionHere =
                 selectionPageId === page.pageId && selectionRectPt !== null;
 
+              const isDrawingTool =
+                tool === 'pen' ||
+                tool === 'eraser' ||
+                tool === 'shape' ||
+                tool === 'lasso' ||
+                tool === 'laser';
+
               return (
                 <section
                   key={page.pageId}
@@ -3000,6 +3106,43 @@ export function StudyWorkspaceView({
                   data-page-number={pageIdx + 1}
                   data-slide-night-mode={slideNightMode}
                   aria-label={`Page ${pageIdx + 1}`}
+                  onDragStart={(e) => {
+                    if (isDrawingTool) e.preventDefault();
+                  }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'pen') return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    fsmRef.current.process({
+                      kind: 'enter',
+                      pointerId: e.pointerId,
+                      pointerType: 'pen',
+                      x: (e.clientX - rect.left) / zoom,
+                      y: (e.clientY - rect.top) / zoom,
+                      tMs: e.timeStamp || Date.now(),
+                      button: e.button,
+                      buttons: e.buttons,
+                      pressure: e.pressure || 0.5,
+                      tiltX: e.tiltX || 0,
+                      tiltY: e.tiltY || 0,
+                    });
+                  }}
+                  onPointerLeave={(e) => {
+                    if (e.pointerType !== 'pen') return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    fsmRef.current.process({
+                      kind: 'leave',
+                      pointerId: e.pointerId,
+                      pointerType: 'pen',
+                      x: (e.clientX - rect.left) / zoom,
+                      y: (e.clientY - rect.top) / zoom,
+                      tMs: e.timeStamp || Date.now(),
+                      button: e.button,
+                      buttons: e.buttons,
+                      pressure: e.pressure || 0.5,
+                      tiltX: e.tiltX || 0,
+                      tiltY: e.tiltY || 0,
+                    });
+                  }}
                   onPointerDown={(e) => handlePointerDownOnPage(page, e)}
                   onPointerMove={(e) => handlePointerMoveOnPage(page, e)}
                   onPointerUp={(e) => handlePointerUpOnPage(page, e)}
@@ -3016,6 +3159,8 @@ export function StudyWorkspaceView({
                     overflow: 'hidden',
                     isolation: 'isolate',
                     touchAction: tool === 'select' && !allowFingerDraw ? 'auto' : 'none',
+                    userSelect: isDrawingTool ? 'none' : 'text',
+                    WebkitUserSelect: isDrawingTool ? 'none' : 'text',
                   }}
                 >
                   {/* Layer 0: Paper stock & pixel-snapped vector template */}
@@ -3137,7 +3282,11 @@ export function StudyWorkspaceView({
                   {/* Layer 6: Synchronized DOM World Overlay */}
                   <div
                     data-layer="6"
-                    style={{ position: 'absolute', inset: 0, pointerEvents: 'auto' }}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      pointerEvents: isDrawingTool ? 'none' : 'auto',
+                    }}
                   >
                     {/* Raster / Camera Capture Images */}
                     {images.map((img) => {
@@ -3192,6 +3341,7 @@ export function StudyWorkspaceView({
                         <div
                           key={box.id}
                           data-testid={`markdown-box-${box.id}`}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedIds([box.id]);
@@ -3224,7 +3374,9 @@ export function StudyWorkspaceView({
                             <textarea
                               autoFocus
                               aria-label="Edit markdown note"
+                              placeholder="Write notes in Markdown or $LaTeX$..."
                               value={box.markdown}
+                              onPointerDown={(e) => e.stopPropagation()}
                               onChange={(e) =>
                                 updatePageElements(
                                   page.pageId,
@@ -3380,6 +3532,7 @@ export function StudyWorkspaceView({
                         <div
                           key={vs.id}
                           data-testid={`vector-sticker-${vs.id}`}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedIds([vs.id]);
@@ -3489,6 +3642,7 @@ export function StudyWorkspaceView({
                             boxShadow: 'var(--cia-shadow-sheet)',
                             zIndex: 20,
                             flexWrap: 'wrap',
+                            pointerEvents: 'auto',
                           }}
                         >
                           <Button size="sm" variant="ghost" onClick={handleLassoRecolor}>

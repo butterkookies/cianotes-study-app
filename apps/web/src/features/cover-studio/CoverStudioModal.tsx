@@ -57,16 +57,21 @@ export function CoverStudioModal({
   const [artFilename, setArtFilename] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setDraft(initialSpec);
       setSelectedFolderId(defaultFolderId);
       setArtImage(initialArtImage);
       setArtError(null);
       setArtFilename(null);
     }
-  }, [open, initialSpec, initialArtImage, defaultFolderId]);
+    wasOpenRef.current = open;
+    // Reset draft strictly on closed -> open transition so parent re-renders
+    // (e.g. changing Subject or inline initialSpec objects) never wipe user edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -430,7 +435,7 @@ export function CoverStudioModal({
                   maxLength={32}
                   value={draft.label.courseCode ?? ''}
                   onChange={(e) => updateLabel({ courseCode: e.target.value })}
-                  placeholder="BIO 204"
+                  placeholder="Course code"
                 />
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -442,7 +447,7 @@ export function CoverStudioModal({
                   maxLength={120}
                   value={draft.label.title}
                   onChange={(e) => updateLabel({ title: e.target.value })}
-                  placeholder="Cell Biology"
+                  placeholder="Notebook title"
                 />
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -454,7 +459,7 @@ export function CoverStudioModal({
                   maxLength={40}
                   value={draft.label.term ?? ''}
                   onChange={(e) => updateLabel({ term: e.target.value })}
-                  placeholder="Fall 2026"
+                  placeholder="Academic term"
                 />
               </label>
             </div>

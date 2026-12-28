@@ -18,10 +18,11 @@ import { CiaNotesApp } from '../../app/CiaNotesApp.js';
 import { applyPendingPwaUpdate } from '../../pwa.js';
 import { AuthModal } from '../auth/AuthModal.js';
 import type { AuthSessionPayload } from '../auth/authClient.js';
-import { DEMO_USER_ID, NOTEBOOK_IDS } from '../dashboard/sampleData.js';
 import { importLocalPdfFile } from '../pdf/pdfImporter.js';
 import { loadLocalBlob, wipeAndCloseUserData } from '../persistence/workspacePersistence.js';
 import { getReviewDeckDb } from '../review-deck/reviewDeckStore.js';
+
+const TEST_USER_ID = '11111111-1111-4111-8111-111111111111';
 
 function attachArrayBuffer(file: File, bytes: Uint8Array): File {
   Object.defineProperty(file, 'arrayBuffer', {
@@ -42,39 +43,39 @@ afterEach(async () => {
   cleanup();
   window.localStorage.clear();
   document.documentElement.removeAttribute('data-theme');
-  await wipeAndCloseUserData(DEMO_USER_ID);
+  await wipeAndCloseUserData(TEST_USER_ID);
   vi.unstubAllGlobals();
 });
 
 describe('Phase 4 reload persistence (Dexie)', () => {
-  it('restores renamed notebook and newly added sticky note across unmount/remount', async () => {
-    const first = render(<CiaNotesApp userId={DEMO_USER_ID} />);
+  it('persists newly created notebook, renamed title, and sticky note across unmount/remount', async () => {
+    const first = render(<CiaNotesApp userId={TEST_USER_ID} />);
 
-    // Wait for initial Dexie seed on first boot.
-    await waitFor(async () => {
-      const seeded = await getReviewDeckDb(DEMO_USER_ID).notebooks.get(NOTEBOOK_IDS.bio204);
-      expect(seeded).toBeTruthy();
+    // Create a brand-new notebook from the clean empty desk.
+    fireEvent.click(screen.getAllByRole('button', { name: 'New Notebook' })[0]!);
+    const dialog = screen.getByRole('dialog', { name: 'Cover Studio' });
+    fireEvent.change(within(dialog).getByLabelText('Notebook Title'), {
+      target: { value: 'Optics Notes' },
     });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create Notebook' }));
 
-    // Open BIO 204 and rename it.
-    fireEvent.click(screen.getByRole('button', { name: 'Open BIO 204 Cell Biology' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename notebook' }));
+    // Rename it in Overview.
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename notebook' }));
     const titleInput = screen.getByLabelText('Edit notebook title');
-    fireEvent.change(titleInput, { target: { value: 'BIO 204 Persisted Notes' } });
+    fireEvent.change(titleInput, { target: { value: 'Optics Persisted Notes' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(async () => {
-      const row = await getReviewDeckDb(DEMO_USER_ID).notebooks.get(NOTEBOOK_IDS.bio204);
-      expect(row?.title).toBe('BIO 204 Persisted Notes');
+      const rows = await getReviewDeckDb(TEST_USER_ID).notebooks.toArray();
+      expect(rows.some((r) => r.title === 'Optics Persisted Notes')).toBe(true);
     });
 
-    // Enter Study Canvas, select the Sticky tool, and click Page 3 to place a sticky note.
-    fireEvent.click(screen.getByRole('button', { name: /Resume Page 3/i }));
+    // Enter Study Canvas, select the Sticky tool, and click Page 1 to place a sticky note.
+    fireEvent.click(screen.getByRole('button', { name: /Resume Page 1/i }));
     expect(screen.getByTestId('study-workspace-view')).toBeTruthy();
-    const initialStickyCount = screen.getAllByTestId(/^sticky-note-/).length;
     fireEvent.click(screen.getByRole('button', { name: /^Sticky$/i }));
-    const page3 = screen.getByTestId('workspace-page-41000000-0000-4000-8000-000000000003');
-    fireEvent.pointerDown(page3, {
+    const page1 = screen.getByTestId(/^workspace-page-/);
+    fireEvent.pointerDown(page1, {
       pointerId: 1,
       pointerType: 'mouse',
       button: 0,
@@ -84,33 +85,23 @@ describe('Phase 4 reload persistence (Dexie)', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getAllByTestId(/^sticky-note-/).length).toBeGreaterThan(initialStickyCount);
-    });
-    const afterStickyCount = screen.getAllByTestId(/^sticky-note-/).length;
-
-    // Wait until the persisted elements cursor row contains the new sticky note.
-    await waitFor(async () => {
-      const cursor = await getReviewDeckDb(DEMO_USER_ID).sync_cursors.get(
-        'page_elements:41000000-0000-4000-8000-000000000003',
-      );
-      expect(cursor?.cursor).toContain('"title":"Sticky Note"');
+      expect(screen.getAllByTestId(/^sticky-note-/).length).toBe(1);
     });
 
     first.unmount();
 
     // Remount fresh app instance and verify persisted title and sticky note restore from Dexie.
-    render(<CiaNotesApp userId={DEMO_USER_ID} />);
+    render(<CiaNotesApp userId={TEST_USER_ID} />);
     expect(
-      await screen.findByRole('button', { name: 'Open BIO 204 Persisted Notes' }),
+      await screen.findByRole('button', { name: 'Open Optics Persisted Notes' }),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open BIO 204 Persisted Notes' }));
-    fireEvent.click(screen.getByRole('button', { name: /Resume Page 3/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Optics Persisted Notes' }));
+    fireEvent.click(screen.getByRole('button', { name: /Resume Page 1/i }));
 
     await waitFor(() => {
-      expect(screen.getAllByTestId(/^sticky-note-/).length).toBe(afterStickyCount);
+      expect(screen.getAllByTestId(/^sticky-note-/).length).toBe(1);
     });
-    expect(screen.getAllByText('Sticky Note').length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -175,7 +166,6 @@ describe('AuthModal', () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    // Re-render in signed-in state and verify Sign Out & Wipe Local Data triggers callback.
     rerender(
       <ThemeProvider>
         <AuthModal
@@ -206,18 +196,18 @@ describe('importLocalPdfFile', () => {
       new File(['<svg><script>alert(1)</script></svg>'], 'bad.svg', { type: 'image/svg+xml' }),
       enc.encode('<svg><script>alert(1)</script></svg>'),
     );
-    await expect(importLocalPdfFile(svgFile, { userId: DEMO_USER_ID })).rejects.toThrow(/%PDF-/i);
+    await expect(importLocalPdfFile(svgFile, { userId: TEST_USER_ID })).rejects.toThrow(/%PDF-/i);
 
     const textFile = attachArrayBuffer(
       new File(['plain text'], 'notes.txt', { type: 'text/plain' }),
       enc.encode('plain text'),
     );
-    await expect(importLocalPdfFile(textFile, { userId: DEMO_USER_ID })).rejects.toThrow(/%PDF-/i);
+    await expect(importLocalPdfFile(textFile, { userId: TEST_USER_ID })).rejects.toThrow(/%PDF-/i);
     expect(mockOpenSafePdfDocument).not.toHaveBeenCalled();
   });
 
   it('parses valid %PDF- bytes, extracts text, and persists binary in OPFS/IDB vault', async () => {
-    const pdfBytes = new TextEncoder().encode('%PDF-1.7\n%mock lecture deck\n%%EOF\n');
+    const pdfBytes = new TextEncoder().encode('%PDF-1.7\n%test lecture deck\n%%EOF\n');
     const destroyTask = vi.fn(async () => undefined);
 
     mockOpenSafePdfDocument.mockReturnValue({
@@ -238,7 +228,7 @@ describe('importLocalPdfFile', () => {
       pdfBytes,
     );
 
-    const result = await importLocalPdfFile(pdfFile, { userId: DEMO_USER_ID });
+    const result = await importLocalPdfFile(pdfFile, { userId: TEST_USER_ID });
     expect(result.title).toBe('Cell Biology Deck');
     expect(result.pageCount).toBe(2);
     expect(result.pages).toHaveLength(2);
@@ -249,7 +239,7 @@ describe('importLocalPdfFile', () => {
     expect(result.pageTexts[result.pages[0]!.pageId]).toContain('Slide 1');
     expect(result.pageTexts[result.pages[0]!.pageId]).toContain('Key Concept');
 
-    const stored = await loadLocalBlob(DEMO_USER_ID, result.sha256);
+    const stored = await loadLocalBlob(TEST_USER_ID, result.sha256);
     expect(stored).toBeTruthy();
     expect(stored?.byteLength).toBe(pdfBytes.byteLength);
     expect(destroyTask).toHaveBeenCalledTimes(1);
