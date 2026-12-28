@@ -179,7 +179,7 @@ const APP_SHELL_CSS = `
 type CoverModalState =
   | { open: false }
   | { open: true; mode: 'create'; folderId: string | null; spec: CoverSpec }
-  | { open: true; mode: 'edit'; notebookId: string; spec: CoverSpec };
+  | { open: true; mode: 'edit'; notebookId: string; folderId: string | null; spec: CoverSpec };
 
 const FOLDER_COLOR_TOKENS = ['#524E47', '#4A6B53', '#273445', '#9A5236', '#767168'] as const;
 
@@ -696,6 +696,7 @@ export function CiaNotesApp({
       open: true,
       mode: 'edit',
       notebookId,
+      folderId: target.folderId,
       spec: target.coverSpec,
     });
   };
@@ -764,7 +765,12 @@ export function CiaNotesApp({
       const targetId = coverModal.notebookId;
       const existing = notebooksRef.current.find((nb) => nb.id === targetId);
       if (existing) {
-        const updated: NotebookSummary = { ...existing, coverSpec: spec, updatedAt: nowIso };
+        const updated: NotebookSummary = {
+          ...existing,
+          folderId: coverModal.folderId,
+          coverSpec: spec,
+          updatedAt: nowIso,
+        };
         setNotebooks((prev) => prev.map((nb) => (nb.id === targetId ? updated : nb)));
         persistNotebook(updated);
       }
@@ -1321,6 +1327,11 @@ export function CiaNotesApp({
               ? (pagesByNotebook[coverModal.notebookId]?.length ?? 0)
               : 1
           }
+          folders={folders.filter((f) => !f.deletedAt).map((f) => ({ id: f.id, name: f.name }))}
+          defaultFolderId={coverModal.folderId}
+          onFolderSelect={(nextFolderId) =>
+            setCoverModal((prev) => (prev.open ? { ...prev, folderId: nextFolderId } : prev))
+          }
           onCancel={() => setCoverModal({ open: false })}
           onSave={handleSaveCover}
         />
@@ -1473,6 +1484,7 @@ export function CiaNotesApp({
           ) : (
             <GoogleIntegrationsModal
               {...googleProps}
+              isAuthenticated={Boolean(authSession)}
               buildFlattenedPdfBytes={buildFlattenedPdfBytes}
               buildDocSections={buildDocSections}
             />
