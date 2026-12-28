@@ -20,6 +20,7 @@ export interface GoogleIntegrationsModalProps {
   onBackupComplete?: (driveFileId: string) => void;
   buildFlattenedPdfBytes?: () => Promise<Uint8Array>;
   buildDocSections?: () => DocExportSection[];
+  isAuthenticated?: boolean;
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -91,6 +92,7 @@ export function GoogleIntegrationsModal({
   onBackupComplete,
   buildFlattenedPdfBytes,
   buildDocSections,
+  isAuthenticated,
 }: GoogleIntegrationsModalProps): React.JSX.Element | null {
   const [connected, setConnected] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
@@ -120,6 +122,15 @@ export function GoogleIntegrationsModal({
     let cancelled = false;
     setErrorMessage(null);
 
+    if (isAuthenticated === false) {
+      setConnected(false);
+      setDemoMode(false);
+      setStatusMessage('Sign in to link Google Drive and enable cloud backups.');
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const checkStatus = async () => {
       try {
         const res = await fetch('/api/integrations/google/status', {
@@ -127,6 +138,12 @@ export function GoogleIntegrationsModal({
           credentials: 'include',
         });
         if (cancelled) return;
+        if (res.status === 401) {
+          setConnected(false);
+          setDemoMode(false);
+          setStatusMessage('Sign in to link Google Drive and enable cloud backups.');
+          return;
+        }
         if (res.status === 403 || res.status === 404 || res.status === 503) {
           setDemoMode(true);
           setStatusMessage('Local demo mode — backend Google integration endpoint is not attached.');
@@ -154,7 +171,7 @@ export function GoogleIntegrationsModal({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, isAuthenticated]);
 
   if (!open) return null;
 
@@ -471,10 +488,13 @@ export function GoogleIntegrationsModal({
             justifyContent: 'space-between',
             padding: '12px 16px',
             borderBottom: '1px solid var(--cia-border-hairline)',
+            backgroundColor: 'var(--cia-bg-surface)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>Google Integrations</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600, fontFamily: 'var(--cia-font-serif)' }}>
+              Google Integrations
+            </h2>
             <Badge variant="ok">drive.file</Badge>
             {demoMode && <Badge>Demo</Badge>}
           </div>
@@ -557,7 +577,7 @@ export function GoogleIntegrationsModal({
 
           <section aria-label="Import from Google Drive" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600 }}>Import PDF or Image from Drive</div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="cia-integrations-row">
               <Input
                 value={driveFileIdInput}
                 onChange={(e) => setDriveFileIdInput(e.target.value)}
@@ -576,7 +596,7 @@ export function GoogleIntegrationsModal({
 
           <section aria-label="Backup PDF to Google Drive" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600 }}>Backup Flattened PDF to Drive</div>
-            <div style={{ fontSize: '11px', color: 'var(--cia-text-muted)' }}>
+            <div style={{ fontSize: '11px', color: 'var(--cia-text-muted)', wordBreak: 'break-word' }}>
               Target path: <span className="cia-mono">{backupPath}</span>
               {lastBackupFileId ? ` (Revision ID: ${lastBackupFileId})` : ''}
             </div>
@@ -607,7 +627,7 @@ export function GoogleIntegrationsModal({
                 <a
                   href={exportedDocUrl}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   style={{ fontSize: '11px', color: 'var(--cia-accent-crimson)' }}
                 >
                   Open exported doc
@@ -615,7 +635,7 @@ export function GoogleIntegrationsModal({
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <div className="cia-integrations-row">
               <Input
                 value={docIdInput}
                 onChange={(e) => setDocIdInput(e.target.value)}
@@ -626,7 +646,6 @@ export function GoogleIntegrationsModal({
                 value={docTemplate}
                 onChange={(e) => setDocTemplate(e.target.value as 'cornell' | 'ruled' | 'blank')}
                 aria-label="Import template"
-                style={{ width: '140px', flexShrink: 0 }}
               >
                 <option value="cornell">Cornell</option>
                 <option value="ruled">Ruled</option>

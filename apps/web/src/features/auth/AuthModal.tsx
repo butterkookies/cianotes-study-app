@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Divider, Input, TabStrip, type TabItem } from '@cianotes/design-system';
 import { X } from 'lucide-react';
 import {
@@ -40,6 +40,21 @@ export function AuthModal({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setPassword('');
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
+      return;
+    }
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +67,25 @@ export function AuthModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!first || !last) return;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -124,12 +158,14 @@ export function AuthModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Account and Sync"
         style={{
           width: '100%',
           maxWidth: 420,
+          maxHeight: '92vh',
           backgroundColor: 'var(--cia-bg-surface-elevated)',
           color: 'var(--cia-text-primary)',
           border: '1px solid var(--cia-border-strong)',
@@ -147,11 +183,19 @@ export function AuthModal({
             justifyContent: 'space-between',
             padding: '12px 16px',
             borderBottom: '1px solid var(--cia-border-hairline)',
+            backgroundColor: 'var(--cia-bg-surface)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Account & Sync</h2>
-            {authMode && <Badge>{authMode === 'local' ? 'Local API' : 'Synced'}</Badge>}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, fontFamily: 'var(--cia-font-serif)' }}>
+                Account & Sync
+              </h2>
+              {authMode && <Badge>{authMode === 'local' ? 'Local API' : 'Synced'}</Badge>}
+            </div>
+            <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--cia-text-muted)' }}>
+              {session ? 'Multi-device stationery desk active.' : 'Sign in to sync across devices.'}
+            </p>
           </div>
           <Button
             variant="ghost"
@@ -164,7 +208,7 @@ export function AuthModal({
           </Button>
         </div>
 
-        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
           {errorMsg && (
             <div
               role="alert"
@@ -272,6 +316,7 @@ export function AuthModal({
                     <span style={{ color: 'var(--cia-text-secondary)' }}>Name</span>
                     <Input
                       type="text"
+                      autoFocus
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       autoComplete="name"
@@ -285,6 +330,7 @@ export function AuthModal({
                   <span style={{ color: 'var(--cia-text-secondary)' }}>Email</span>
                   <Input
                     type="email"
+                    autoFocus={tab === 'sign-in'}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"

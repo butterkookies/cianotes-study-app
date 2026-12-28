@@ -62,6 +62,8 @@ import { encodeStrokePointsToB64 } from '@cianotes/sync-client';
 import {
   ArrowLeft,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eraser,
   Highlighter,
@@ -78,6 +80,7 @@ import {
   Pointer,
   Redo2,
   Shapes,
+  Square,
   StickyNote,
   Sun,
   Table2,
@@ -155,25 +158,165 @@ const WORKSPACE_CSS = `
   flex-direction: column;
   height: 100vh;
   max-height: 100vh;
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
   background-color: var(--cia-bg-desk);
+  box-sizing: border-box;
 }
 .cia-ws-body {
   flex: 1;
   display: flex;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
+  position: relative;
 }
 .cia-ws-tool-rail {
-  width: 44px;
+  width: 48px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 6px 4px;
+  padding: 8px 5px;
   overflow-y: auto;
+  overflow-x: hidden;
   background-color: var(--cia-bg-surface);
+  box-sizing: border-box;
+}
+.cia-ws-rail-caption {
+  font-family: var(--cia-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cia-text-muted);
+  margin: 2px 0 0;
+  user-select: none;
+}
+.cia-ws-tool-btn-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.cia-ws-tool-active-mark {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background-color: var(--cia-accent-crimson);
+  pointer-events: none;
+}
+.cia-ws-pen-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--cia-radius-xs);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.cia-ws-pen-btn:focus-visible,
+.cia-ws-night-btn:focus-visible,
+.cia-ws-zoom-readout:focus-visible,
+.cia-ws-sticky-collapse-btn:focus-visible {
+  outline: 2px solid var(--cia-accent-crimson);
+  outline-offset: 1px;
+}
+.cia-ws-shell li:has(input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.1em;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+.cia-ws-shell li:has(input[type="checkbox"]) input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--cia-accent-crimson);
+  flex-shrink: 0;
+}
+.cia-ws-pen-dot-ring {
+  box-shadow: 0 0 0 1px rgba(230, 226, 216, 0.48);
+}
+.cia-ws-topbar {
+  min-height: 42px;
+  padding: 4px 10px;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.cia-ws-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.cia-ws-layout-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.cia-ws-undo-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cia-ws-table-cell p {
+  margin: 0;
+}
+.cia-ws-table-cell p + p {
+  margin-top: 2px;
+}
+.cia-ws-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cia-text-primary);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cia-ws-night-group {
+  display: flex;
+  border: 1px solid var(--cia-border-hairline);
+  border-radius: var(--cia-radius-xs);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.cia-ws-night-btn {
+  border: 0;
+  padding: 0 7px;
+  height: 24px;
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.cia-ws-zoom-readout {
+  font-size: 11px;
+  font-family: var(--cia-font-mono);
+  min-width: 40px;
+  height: 24px;
+  padding: 0 4px;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: var(--cia-radius-xs);
+  background: transparent;
+  color: var(--cia-text-secondary);
+  cursor: pointer;
+}
+.cia-ws-zoom-readout:hover {
+  border-color: var(--cia-border-hairline);
+  color: var(--cia-text-primary);
 }
 .cia-ws-phone-bar {
   display: none;
@@ -182,14 +325,45 @@ const WORKSPACE_CSS = `
   order: 1;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   position: relative;
-  padding: 16px;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.cia-ws-paper-sheet {
+  box-shadow:
+    var(--cia-shadow-sheet),
+    0 4px 0 -2px var(--cia-bg-surface-subtle),
+    0 5px 0 -2px var(--cia-border-hairline);
+}
+.cia-ws-sticky-collapse-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--cia-radius-xs);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 .cia-ink-dot {
   display: inline-block;
   border-radius: 50%; /* cia-allow-ink-dot */
   flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .cia-ws-topbar {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .cia-ws-title {
+    max-width: 140px;
+  }
+  .cia-ws-stage-scroll {
+    padding: 12px;
+  }
 }
 @media (max-width: 639px) {
   .cia-ws-tool-rail {
@@ -198,15 +372,59 @@ const WORKSPACE_CSS = `
   .cia-ws-stage-scroll {
     padding: 8px;
   }
+  .cia-ws-hide-phone,
+  .cia-ws-layout-group,
+  .cia-ws-undo-group,
+  .cia-ws-back-label,
+  .cia-ws-fit-btn {
+    display: none;
+  }
+  .cia-ws-topbar {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .cia-ws-topbar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+  .cia-ws-topbar-left .cia-ws-title {
+    max-width: 104px;
+    flex-shrink: 1;
+  }
+  .cia-ws-topbar-actions {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-bottom: 1px;
+    scrollbar-width: none;
+  }
+  .cia-ws-topbar-actions > * {
+    flex-shrink: 0;
+  }
   .cia-ws-phone-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    padding: 6px 10px;
+    gap: 4px;
+    padding: 5px 8px;
     background-color: var(--cia-bg-surface);
     border-top: 1px solid var(--cia-border-hairline);
     flex-shrink: 0;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  .cia-ws-phone-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
+    scrollbar-width: none;
   }
 }
 `;
@@ -457,17 +675,21 @@ function GifCardOverlay({
   zoom,
   frameIndex,
   effectivelyPaused,
+  focusPaused,
   themeMode,
   previewUrl,
   onTogglePaused,
+  onFocusPausedClick,
 }: {
   element: GifElement;
   zoom: number;
   frameIndex: number;
   effectivelyPaused: boolean;
+  focusPaused: boolean;
   themeMode: 'light' | 'night';
   previewUrl?: string;
   onTogglePaused: () => void;
+  onFocusPausedClick: () => void;
 }): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -549,14 +771,27 @@ function GifCardOverlay({
         <Button
           size="sm"
           variant="secondary"
-          onClick={onTogglePaused}
-          aria-label={element.paused ? 'Play GIF' : 'Pause GIF'}
+          onClick={focusPaused ? onFocusPausedClick : onTogglePaused}
+          aria-label={
+            focusPaused
+              ? 'GIF paused by Focus mode'
+              : effectivelyPaused
+                ? 'Resume GIF'
+                : 'Pause GIF'
+          }
+          title={
+            focusPaused
+              ? 'Paused by Focus: Pause GIFs'
+              : effectivelyPaused
+                ? 'Resume animation'
+                : 'Pause animation'
+          }
           style={{ height: 22, padding: '0 6px', fontSize: 10 }}
         >
-          {element.paused ? (
+          {effectivelyPaused ? (
             <>
               <Play size={10} strokeWidth={1.75} />
-              <span>Play</span>
+              <span>Resume</span>
             </>
           ) : (
             <>
@@ -675,24 +910,17 @@ function StickyNoteOverlay({
         </span>
         <button
           type="button"
+          className="cia-ws-sticky-collapse-btn"
           aria-label={`Collapse sticky note ${sticky.title || 'note'}`}
+          title="Collapse sticky note"
           onClick={(e) => {
             e.stopPropagation();
             onToggleCollapse();
           }}
           style={{
-            width: 18,
-            height: 18,
-            padding: 0,
             border: `1px solid ${stockPalette.border}`,
-            borderRadius: 'var(--cia-radius-xs)',
-            backgroundColor: 'rgba(255,255,255,0.4)',
+            backgroundColor: 'rgba(255,255,255,0.52)',
             color: stockPalette.text,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
           }}
         >
           <Minus size={10} strokeWidth={2} />
@@ -716,18 +944,26 @@ function StickyNoteOverlay({
       >
         {editing ? (
           <textarea
+            aria-label="Sticky note markdown"
             value={sticky.markdown}
             autoFocus
             onChange={(e) => onUpdateMarkdown(e.target.value)}
             onBlur={() => setEditing(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                setEditing(false);
+              }
+            }}
             style={{
               width: '100%',
               height: '100%',
               border: 0,
               background: 'transparent',
               color: stockPalette.text,
-              fontFamily: 'var(--cia-font-sans)',
-              fontSize: 11,
+              fontFamily: 'var(--cia-font-mono)',
+              fontSize: 10.5,
+              lineHeight: 1.4,
               resize: 'none',
               outline: 'none',
             }}
@@ -754,7 +990,7 @@ function StickyNoteOverlay({
             heightPt={sticky.heightPt}
             zoom={zoom}
             strokes={[child]}
-            themeMode={themeMode === 'night' ? 'light' : 'light'}
+            themeMode="light"
             testId={`sticky-child-canvas-${child.id}`}
           />
         </div>
@@ -766,17 +1002,24 @@ function StickyNoteOverlay({
 function MujiTableOverlay({
   table,
   zoom,
+  isNightPaper,
   isSelected,
   onSelect,
   onUpdateCell,
 }: {
   table: TableElement;
   zoom: number;
+  isNightPaper: boolean;
   isSelected: boolean;
   onSelect: () => void;
   onUpdateCell: (row: number, col: number, markdown: string) => void;
 }): React.JSX.Element {
   const [editingCell, setEditingCell] = useState<{ row: number; col: number } | null>(null);
+  const surfaceBg = isNightPaper ? '#201E1B' : '#FAF9F6';
+  const headerBg = isNightPaper ? '#292622' : '#F4F1EA';
+  const hairline = isNightPaper ? '#3B3730' : '#DFDBD2';
+  const strongBorder = isNightPaper ? '#5B564D' : '#CFC9BC';
+  const inkText = isNightPaper ? '#E6E2D8' : '#23211E';
 
   return (
     <div
@@ -790,9 +1033,11 @@ function MujiTableOverlay({
         left: table.xPt * zoom,
         top: table.yPt * zoom,
         width: table.widthPt * zoom,
-        border: `1px solid ${isSelected ? 'var(--cia-accent-crimson)' : 'var(--cia-border-strong)'}`,
-        backgroundColor: 'var(--cia-bg-surface)',
+        border: `1px solid ${isSelected ? 'var(--cia-accent-crimson)' : strongBorder}`,
+        borderRadius: 'var(--cia-radius-xs)',
+        backgroundColor: surfaceBg,
         boxShadow: 'var(--cia-shadow-sheet)',
+        overflow: 'hidden',
       }}
     >
       <table
@@ -801,6 +1046,7 @@ function MujiTableOverlay({
           width: '100%',
           tableLayout: 'fixed',
           fontSize: Math.max(9.5, 10.5 * zoom),
+          lineHeight: 1.35,
         }}
       >
         <tbody>
@@ -813,14 +1059,15 @@ function MujiTableOverlay({
                 return (
                   <td
                     key={c}
+                    className="cia-ws-table-cell"
                     style={{
                       width: colW * zoom,
-                      border: '1px solid var(--cia-border-hairline)',
+                      border: `1px solid ${hairline}`,
                       padding: '2px 6px',
                       textAlign: cell?.align ?? 'left',
                       verticalAlign: 'middle',
-                      backgroundColor: r === 0 ? 'var(--cia-bg-surface-subtle)' : undefined,
-                      color: 'var(--cia-text-primary)',
+                      backgroundColor: r === 0 ? headerBg : undefined,
+                      color: inkText,
                     }}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
@@ -830,6 +1077,7 @@ function MujiTableOverlay({
                     {isEditing ? (
                       <input
                         autoFocus
+                        aria-label={`Edit table cell row ${r + 1} column ${c + 1}`}
                         defaultValue={cell?.markdown ?? ''}
                         onBlur={(e) => {
                           onUpdateCell(r, c, e.target.value);
@@ -847,6 +1095,7 @@ function MujiTableOverlay({
                               setEditingCell(null);
                             }
                           } else if (e.key === 'Escape') {
+                            e.stopPropagation();
                             setEditingCell(null);
                           }
                         }}
@@ -951,6 +1200,7 @@ export function StudyWorkspaceView({
   const gifSchedulerRef = useRef(new GifFrameScheduler());
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
+  const stageScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [activeWetStroke, setActiveWetStroke] = useState<{
     pageId: string;
@@ -965,6 +1215,18 @@ export function StudyWorkspaceView({
     currX: number;
     currY: number;
   } | null>(null);
+
+  const [shapeDrag, setShapeDrag] = useState<{
+    pageId: string;
+    startX: number;
+    startY: number;
+    currX: number;
+    currY: number;
+  } | null>(null);
+
+  const userManuallyZoomedRef = useRef(false);
+  const lastScrolledPageIdRef = useRef<string | null>(null);
+  const programmaticScrollUntilRef = useRef(0);
 
   const activePageIndex = useMemo(() => {
     if (!activePageId) return 0;
@@ -994,7 +1256,16 @@ export function StudyWorkspaceView({
     fsmRef.current.setAllowFingerDraw(allowFingerDraw);
   }, [allowFingerDraw]);
 
-  // Track Alt-hold to gate PDF TextLayer selection dynamically
+  // Auto-dismiss non-error status notices after 4.5 seconds for a calm desk
+  useEffect(() => {
+    if (!statusNotice || /fail|could not|error/i.test(statusNotice)) return;
+    const timer = window.setTimeout(() => {
+      setStatusNotice(null);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
+
+  // Track Alt-hold to gate PDF TextLayer selection dynamically (clear on blur/Alt+Tab)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAltHeld(true);
@@ -1002,27 +1273,91 @@ export function StudyWorkspaceView({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Alt') setAltHeld(false);
     };
+    const onBlur = () => setAltHeld(false);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
 
-  // Auto-clear Jump-to-Source crimson frame after 1800ms
+  const onJumpHighlightClearRef = useRef(onJumpHighlightClear);
+  onJumpHighlightClearRef.current = onJumpHighlightClear;
+  const onActivePageChangeRef = useRef(onActivePageChange);
+  onActivePageChangeRef.current = onActivePageChange;
+
+  // Auto-clear Jump-to-Source crimson frame after 1800ms & scroll stage to target page
   useEffect(() => {
     if (!jumpHighlight) return;
     if (jumpHighlight.pageId !== activePageId) {
-      onActivePageChange(jumpHighlight.pageId);
+      onActivePageChangeRef.current(jumpHighlight.pageId);
+    }
+    const container = stageScrollRef.current;
+    const targetEl = container?.querySelector(
+      `[data-testid="workspace-page-${jumpHighlight.pageId}"]`,
+    ) as HTMLElement | null;
+    if (container && targetEl) {
+      programmaticScrollUntilRef.current = Date.now() + 500;
+      const top = Math.max(0, targetEl.offsetTop - 16);
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ top, behavior: 'auto' });
+      } else {
+        container.scrollTop = top;
+      }
     }
     const timer = window.setTimeout(() => {
-      onJumpHighlightClear();
+      onJumpHighlightClearRef.current();
     }, 1800);
     return () => window.clearTimeout(timer);
-  }, [jumpHighlight, activePageId, onActivePageChange, onJumpHighlightClear]);
+  }, [jumpHighlight, activePageId]);
 
-  // Register GIF elements and run GifFrameScheduler loop only when unpaused GIFs exist
+  // Scroll stage to activePageId on initial mount (Resume Page X) and programmatic page changes
+  useEffect(() => {
+    if (!activePage || viewMode !== 'continuous-vertical') return;
+    if (lastScrolledPageIdRef.current === activePage.pageId) return;
+    const isInitial = lastScrolledPageIdRef.current === null;
+    if (isInitial && activePageIndex === 0) {
+      lastScrolledPageIdRef.current = activePage.pageId;
+      return;
+    }
+
+    let cancelled = false;
+    let raf2 = 0;
+    const performScroll = () => {
+      if (cancelled) return;
+      const container = stageScrollRef.current;
+      const targetEl = container?.querySelector(
+        `[data-testid="workspace-page-${activePage.pageId}"]`,
+      ) as HTMLElement | null;
+      if (!container || !targetEl) return;
+      const top = Math.max(0, targetEl.offsetTop - 16);
+      if (activePageIndex > 0 && top === 0 && container.scrollHeight <= container.clientHeight) {
+        return;
+      }
+      programmaticScrollUntilRef.current = Date.now() + 600;
+      if (typeof container.scrollTo === 'function') {
+        container.scrollTo({ top, behavior: 'auto' });
+      }
+      container.scrollTop = top;
+      lastScrolledPageIdRef.current = activePage.pageId;
+    };
+
+    const raf1 = window.requestAnimationFrame(() => {
+      performScroll();
+      raf2 = window.requestAnimationFrame(performScroll);
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [activePage?.pageId, activePageIndex, viewMode, zoom, placements.length]);
+
+  // Register GIF elements and run GifFrameScheduler loop (only re-render when frame index changes)
+  const lastGifSnapRef = useRef<Record<string, number>>({});
   useEffect(() => {
     const scheduler = gifSchedulerRef.current;
     scheduler.setFocusPauseGifs(focusPauseGifs);
@@ -1042,8 +1377,27 @@ export function StudyWorkspaceView({
       }
     }
 
+    const commitIfChanged = (nextSnap: Record<string, number>) => {
+      const prev = lastGifSnapRef.current;
+      const nextKeys = Object.keys(nextSnap);
+      const prevKeys = Object.keys(prev);
+      let changed = nextKeys.length !== prevKeys.length;
+      if (!changed) {
+        for (const k of nextKeys) {
+          if (prev[k] !== nextSnap[k]) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (changed) {
+        lastGifSnapRef.current = nextSnap;
+        setGifTickSnapshot(nextSnap);
+      }
+    };
+
     if (!hasActiveGif) {
-      setGifTickSnapshot(scheduler.advance(0));
+      commitIfChanged(scheduler.advance(0));
       return;
     }
 
@@ -1052,7 +1406,7 @@ export function StudyWorkspaceView({
     const step = (now: number) => {
       const dt = Math.min(250, now - last);
       last = now;
-      setGifTickSnapshot(scheduler.advance(dt));
+      commitIfChanged(scheduler.advance(dt));
       rafId = window.requestAnimationFrame(step);
     };
     rafId = window.requestAnimationFrame(step);
@@ -1121,6 +1475,123 @@ export function StudyWorkspaceView({
     });
     onElementsByPageChange(next);
   }, [elementsByPage, onElementsByPageChange]);
+
+  const handleFitZoom = useCallback(() => {
+    const container = stageScrollRef.current;
+    if (!container || container.clientWidth <= 0) return;
+    const isSpread = viewMode === 'two-page-spread' && placements.length >= 2;
+    let contentW = activePage && activePage.kind !== 'infinite' ? activePage.widthPt : 595.28;
+    if (isSpread) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const pl of placements) {
+        const w = pl.boundsPt?.w ?? 595.28;
+        if (pl.worldOriginXPt < minX) minX = pl.worldOriginXPt;
+        if (pl.worldOriginXPt + w > maxX) maxX = pl.worldOriginXPt + w;
+      }
+      if (Number.isFinite(minX) && Number.isFinite(maxX)) {
+        contentW = maxX - minX;
+      }
+    }
+    const pad = container.clientWidth < 640 ? 20 : 48;
+    const availableW = Math.max(200, container.clientWidth - pad);
+    const fitted = Math.max(0.45, Math.min(2.0, Number((availableW / contentW).toFixed(2))));
+    setZoom(fitted);
+  }, [activePage, viewMode, placements]);
+
+  // Auto-fit canvas on narrow viewports, Spread mode, and when Sticker Drawer would clip content
+  useEffect(() => {
+    const container = stageScrollRef.current;
+    if (!container || container.clientWidth <= 0) return;
+    const computeContentWidth = () => {
+      if (placements.length === 0) return 595.28;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const pl of placements) {
+        const w = pl.boundsPt?.w ?? 595.28;
+        if (pl.worldOriginXPt < minX) minX = pl.worldOriginXPt;
+        if (pl.worldOriginXPt + w > maxX) maxX = pl.worldOriginXPt + w;
+      }
+      return Number.isFinite(minX) && Number.isFinite(maxX) ? maxX - minX : 595.28;
+    };
+    const contentW = computeContentWidth();
+    const pad = container.clientWidth < 640 ? 20 : 48;
+    const availableW = container.clientWidth - pad;
+    if (availableW <= 0) return;
+    if (viewMode === 'two-page-spread' || (!userManuallyZoomedRef.current && availableW < contentW * zoom)) {
+      const fitted = Math.max(0.45, Math.min(1.0, Number((availableW / contentW).toFixed(2))));
+      if (Math.abs(fitted - zoom) > 0.02) {
+        setZoom(fitted);
+      }
+    } else if (stickerDrawerOpen && availableW < contentW * zoom && container.clientWidth >= 640) {
+      const fitted = Math.max(0.45, Math.min(1.0, Number((availableW / contentW).toFixed(2))));
+      if (fitted < zoom - 0.02) {
+        setZoom(fitted);
+      }
+    }
+  }, [viewMode, stickerDrawerOpen, placements.length]);
+
+  // Workspace keyboard shortcuts (ignoring inputs/textareas/selects/contentEditable)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() ?? '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      switch (e.key.toLowerCase()) {
+        case 'v':
+          setTool('select');
+          break;
+        case 'p':
+          setTool('pen');
+          break;
+        case 'e':
+          setTool('eraser');
+          break;
+        case 'g':
+          setTool('shape');
+          break;
+        case 'l':
+          setTool('lasso');
+          break;
+        case 't':
+          setTool('text');
+          break;
+        case 's':
+          setTool('sticky');
+          break;
+        case 'b':
+          setTool('table');
+          break;
+        case 'r':
+          setTool('laser');
+          break;
+        case 'escape':
+          setSelectedIds([]);
+          setEditingMarkdownId(null);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
 
   const updatePageElements = useCallback(
     (pageId: string, updater: (prev: CanvasElement[]) => CanvasElement[], label: string) => {
@@ -1519,11 +1990,31 @@ export function StudyWorkspaceView({
 
     if (effectiveTool === 'lasso') {
       setSelectedIds([]);
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic/jsdom events.
+      }
       setLassoDrag({ pageId: page.pageId, startX: xPt, startY: yPt, currX: xPt, currY: yPt });
       return;
     }
 
+    if (effectiveTool === 'shape') {
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic/jsdom events.
+      }
+      setShapeDrag({ pageId: page.pageId, startX: xPt, startY: yPt, currX: xPt, currY: yPt });
+      return;
+    }
+
     if (effectiveTool === 'pen' || effectiveTool === 'eraser' || effectiveTool === 'laser') {
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore capture errors in synthetic/jsdom events.
+      }
       filterRef.current.reset();
       dwellRef.current.reset();
       const filtered = filterRef.current.filter({ x: xPt, y: yPt, tMs: startCmd.tMs });
@@ -1542,6 +2033,11 @@ export function StudyWorkspaceView({
 
     if (lassoDrag && lassoDrag.pageId === page.pageId) {
       setLassoDrag({ ...lassoDrag, currX: xPt, currY: yPt });
+      return;
+    }
+
+    if (shapeDrag && shapeDrag.pageId === page.pageId) {
+      setShapeDrag({ ...shapeDrag, currX: xPt, currY: yPt });
       return;
     }
 
@@ -1569,16 +2065,77 @@ export function StudyWorkspaceView({
     );
   };
 
-  const handlePointerUpOnPage = (page: PageDescriptor, e: React.PointerEvent<HTMLElement>) => {
-    const endMs = e.timeStamp || Date.now();
+  const handlePointerCancelOnPage = (e: React.PointerEvent<HTMLElement>) => {
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore release errors when pointer was not captured.
+    }
     fsmRef.current.process({
-      kind: 'up',
+      kind: 'cancel',
       pointerId: e.pointerId,
       pointerType: (e.pointerType === 'pen' || e.pointerType === 'touch' ? e.pointerType : 'mouse'),
       x: 0,
       y: 0,
+      tMs: e.timeStamp || Date.now(),
+    });
+    setActiveWetStroke(null);
+    setLassoDrag(null);
+    setShapeDrag(null);
+  };
+
+  const handlePointerUpOnPage = (page: PageDescriptor, e: React.PointerEvent<HTMLElement>) => {
+    try {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore release errors when pointer was not captured.
+    }
+    const endMs = e.timeStamp || Date.now();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const upXPt = rect.width > 0 ? (e.clientX - rect.left) / zoom : 0;
+    const upYPt = rect.height > 0 ? (e.clientY - rect.top) / zoom : 0;
+    fsmRef.current.process({
+      kind: 'up',
+      pointerId: e.pointerId,
+      pointerType: (e.pointerType === 'pen' || e.pointerType === 'touch' ? e.pointerType : 'mouse'),
+      x: upXPt,
+      y: upYPt,
       tMs: endMs,
     });
+
+    if (shapeDrag && shapeDrag.pageId === page.pageId) {
+      const dx = Math.abs(shapeDrag.currX - shapeDrag.startX);
+      const dy = Math.abs(shapeDrag.currY - shapeDrag.startY);
+      const xPt = dx < 6 ? shapeDrag.startX : Math.min(shapeDrag.startX, shapeDrag.currX);
+      const yPt = dy < 6 ? shapeDrag.startY : Math.min(shapeDrag.startY, shapeDrag.currY);
+      const widthPt = dx < 6 ? 96 : Math.max(12, dx);
+      const heightPt = dy < 6 ? 64 : Math.max(12, dy);
+      const shapeEl: GeometricShapeElement = {
+        id: createUuid(),
+        type: 'shape',
+        pageId: page.pageId,
+        index: nextElementIndex(elementsByPage[page.pageId] ?? []),
+        layer: 'ink-and-shapes',
+        xPt,
+        yPt,
+        widthPt,
+        heightPt,
+        angleRad: 0,
+        version: 1,
+        versionNonce: 1,
+        isDeleted: false,
+        locked: false,
+        parentId: null,
+        shape: 'rectangle',
+        strokeToken: activePreset.colorToken,
+        fillToken: null,
+        strokeWidthPt: Math.max(1.2, Math.min(2.5, activePreset.sizePt)),
+      };
+      updatePageElements(page.pageId, (list) => [...list, shapeEl], 'add-shape');
+      setShapeDrag(null);
+      setStatusNotice('Placed rectangle frame (drag to size).');
+      return;
+    }
 
     if (lassoDrag && lassoDrag.pageId === page.pageId) {
       const minX = Math.min(lassoDrag.startX, lassoDrag.currX);
@@ -1809,16 +2366,18 @@ export function StudyWorkspaceView({
   const toolButtons: readonly {
     id: WorkspaceTool;
     label: string;
+    shortcut: string;
     icon: React.ReactNode;
   }[] = [
-    { id: 'select', label: 'Select', icon: <MousePointer2 size={14} strokeWidth={1.75} /> },
-    { id: 'pen', label: 'Pen', icon: <PenTool size={14} strokeWidth={1.75} /> },
-    { id: 'eraser', label: 'Eraser', icon: <Eraser size={14} strokeWidth={1.75} /> },
-    { id: 'lasso', label: 'Lasso', icon: <Lasso size={14} strokeWidth={1.75} /> },
-    { id: 'text', label: 'Text', icon: <Type size={14} strokeWidth={1.75} /> },
-    { id: 'sticky', label: 'Sticky', icon: <StickyNote size={14} strokeWidth={1.75} /> },
-    { id: 'table', label: 'Table', icon: <Table2 size={14} strokeWidth={1.75} /> },
-    { id: 'laser', label: 'Laser', icon: <Pointer size={14} strokeWidth={1.75} /> },
+    { id: 'select', label: 'Select', shortcut: 'V', icon: <MousePointer2 size={14} strokeWidth={1.75} /> },
+    { id: 'pen', label: 'Pen', shortcut: 'P', icon: <PenTool size={14} strokeWidth={1.75} /> },
+    { id: 'eraser', label: 'Eraser', shortcut: 'E', icon: <Eraser size={14} strokeWidth={1.75} /> },
+    { id: 'shape', label: 'Shape', shortcut: 'G', icon: <Square size={14} strokeWidth={1.75} /> },
+    { id: 'lasso', label: 'Lasso', shortcut: 'L', icon: <Lasso size={14} strokeWidth={1.75} /> },
+    { id: 'text', label: 'Text', shortcut: 'T', icon: <Type size={14} strokeWidth={1.75} /> },
+    { id: 'sticky', label: 'Sticky', shortcut: 'S', icon: <StickyNote size={14} strokeWidth={1.75} /> },
+    { id: 'table', label: 'Table', shortcut: 'B', icon: <Table2 size={14} strokeWidth={1.75} /> },
+    { id: 'laser', label: 'Laser', shortcut: 'R', icon: <Pointer size={14} strokeWidth={1.75} /> },
   ];
 
   const renderToolRail = () => (
@@ -1838,7 +2397,7 @@ export function StudyWorkspaceView({
         variant="ghost"
         iconOnly
         aria-label={dockSide === 'left' ? 'Dock Right' : 'Dock Left'}
-        title={dockSide === 'left' ? 'Dock Right' : 'Dock Left'}
+        title={dockSide === 'left' ? 'Dock tool rail to right side' : 'Dock tool rail to left side'}
         onClick={() => setDockSide((prev) => (prev === 'left' ? 'right' : 'left'))}
       >
         {dockSide === 'left' ? (
@@ -1850,29 +2409,42 @@ export function StudyWorkspaceView({
 
       <Divider />
 
-      {toolButtons.map((btn) => (
-        <Button
-          key={btn.id}
-          size="sm"
-          variant="ghost"
-          iconOnly
-          active={tool === btn.id}
-          aria-label={btn.label}
-          title={btn.label}
-          onClick={() => setTool(btn.id)}
-        >
-          {btn.icon}
-        </Button>
-      ))}
+      <span className="cia-ws-rail-caption">Tools</span>
+
+      {toolButtons.map((btn) => {
+        const isActive = tool === btn.id;
+        return (
+          <div key={btn.id} className="cia-ws-tool-btn-wrap">
+            {isActive && (
+              <span
+                aria-hidden="true"
+                className="cia-ws-tool-active-mark"
+                style={dockSide === 'left' ? { left: -5 } : { right: -5 }}
+              />
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              active={isActive}
+              aria-label={btn.label}
+              title={`${btn.label} (${btn.shortcut})`}
+              onClick={() => setTool(btn.id)}
+            >
+              {btn.icon}
+            </Button>
+          </div>
+        );
+      })}
 
       {tool === 'eraser' && (
         <Button
           size="sm"
           variant="secondary"
           aria-label={`Eraser mode: ${eraserMode}`}
-          title={`Toggle eraser mode (${eraserMode})`}
+          title={`Toggle eraser mode (${eraserMode === 'split' ? 'Split stroke' : 'Whole stroke'})`}
           onClick={() => setEraserMode((m) => (m === 'split' ? 'whole' : 'split'))}
-          style={{ fontSize: 9, padding: '0 3px', height: 20, width: '100%' }}
+          style={{ fontSize: 9, padding: '0 3px', height: 20, width: '100%', fontFamily: 'var(--cia-font-mono)' }}
         >
           {eraserMode === 'split' ? 'Split' : 'Full'}
         </Button>
@@ -1880,8 +2452,10 @@ export function StudyWorkspaceView({
 
       <Divider />
 
+      <span className="cia-ws-rail-caption">Ink</span>
+
       {/* Pinned Pen Tray (6 one-tap presets from DEFAULT_PINNED_PEN_PRESETS) */}
-      <div aria-label="Pinned Pen Tray" style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+      <div aria-label="Pinned Pen Tray" style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'center' }}>
         {DEFAULT_PINNED_PEN_PRESETS.map((preset) => {
           const ink = resolveInkColorForTheme(preset.colorToken, themeMode);
           const isActive = activePreset.id === preset.id && tool === 'pen';
@@ -1890,31 +2464,31 @@ export function StudyWorkspaceView({
             <button
               key={preset.id}
               type="button"
+              className="cia-ws-pen-btn"
               aria-label={preset.label}
-              title={preset.label}
+              title={`${preset.label} (${preset.brush}, ${preset.sizePt}pt)`}
               aria-pressed={isActive}
               onClick={() => {
                 setActivePreset(preset);
                 setTool('pen');
               }}
               style={{
-                width: 28,
-                height: 28,
-                padding: 0,
                 border: `1px solid ${isActive ? 'var(--cia-accent-crimson)' : 'var(--cia-border-hairline)'}`,
-                borderRadius: 'var(--cia-radius-xs)',
                 backgroundColor: isActive ? 'var(--cia-accent-crimson-tint)' : 'var(--cia-bg-surface-elevated)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
               }}
             >
               {preset.brush === 'chisel-highlighter' ? (
                 <Highlighter size={12} strokeWidth={1.75} style={{ color: ink.hex }} />
               ) : (
                 <span
-                  className="cia-ink-dot cia-allow-ink-dot"
+                  className={
+                    themeMode === 'night' &&
+                    (preset.colorToken === 'ink-sumi' ||
+                      preset.colorToken === 'ink-blueblack' ||
+                      preset.colorToken === 'ink-graphite')
+                      ? 'cia-ink-dot cia-allow-ink-dot cia-ws-pen-dot-ring'
+                      : 'cia-ink-dot cia-allow-ink-dot'
+                  }
                   style={{
                     width: dotPx,
                     height: dotPx,
@@ -1960,30 +2534,61 @@ export function StudyWorkspaceView({
       <style>{WORKSPACE_CSS}</style>
 
       {/* Top Rectilinear Workspace Toolbar */}
-      <Rail
-        side="top"
-        as="header"
-        style={{
-          minHeight: 42,
-          padding: '4px 12px',
-          gap: 6,
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <Button size="sm" variant="ghost" onClick={onBackToOverview}>
+      <Rail side="top" as="header" className="cia-ws-topbar">
+        <div className="cia-ws-topbar-group cia-ws-topbar-left">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onBackToOverview}
+            aria-label="Back to Overview"
+            title="Return to Page Overview"
+          >
             <ArrowLeft size={12} strokeWidth={1.75} />
-            <span>Back to Overview</span>
+            <span className="cia-ws-back-label">Back to Overview</span>
           </Button>
-          <Divider orientation="vertical" style={{ height: 18 }} />
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--cia-text-primary)' }}>
+          <span className="cia-ws-hide-phone">
+            <Divider orientation="vertical" style={{ height: 18 }} />
+          </span>
+          <span className="cia-ws-title" title={notebook.title}>
             {notebook.title}
           </span>
-          <Badge tabular>
-            p. {String(activePageIndex + 1).padStart(3, '0')} / {String(pages.length).padStart(3, '0')}
-          </Badge>
-          <div role="group" aria-label="Page layout mode" style={{ display: 'flex', gap: 2 }}>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              aria-label="Previous page"
+              title="Previous page"
+              disabled={pages.length === 0 || activePageIndex <= 0}
+              onClick={() => {
+                const prev = pages[activePageIndex - 1];
+                if (prev) onActivePageChange(prev.pageId);
+              }}
+            >
+              <ChevronLeft size={13} strokeWidth={1.75} />
+            </Button>
+            <Badge tabular>
+              p. {pages.length === 0 ? '000' : String(activePageIndex + 1).padStart(3, '0')} /{' '}
+              {String(pages.length).padStart(3, '0')}
+            </Badge>
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              aria-label="Next page"
+              title="Next page"
+              disabled={pages.length === 0 || activePageIndex >= pages.length - 1}
+              onClick={() => {
+                const next = pages[activePageIndex + 1];
+                if (next) onActivePageChange(next.pageId);
+              }}
+            >
+              <ChevronRight size={13} strokeWidth={1.75} />
+            </Button>
+          </div>
+
+          <div role="group" aria-label="Page layout mode" className="cia-ws-layout-group">
             {(['continuous-vertical', 'single-page', 'two-page-spread'] as const).map((m) => (
               <Button
                 key={m}
@@ -1996,112 +2601,160 @@ export function StudyWorkspaceView({
               </Button>
             ))}
           </div>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <Button
               size="sm"
               variant="ghost"
+              iconOnly
               aria-label="Zoom out"
-              onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
+              title="Zoom out"
+              onClick={() => {
+                userManuallyZoomedRef.current = true;
+                setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2))));
+              }}
             >
-              -
+              <Minus size={12} strokeWidth={1.75} />
             </Button>
-            <span className="cia-tabular" style={{ fontSize: 11, minWidth: 34, textAlign: 'center' }}>
+            <button
+              type="button"
+              className="cia-ws-zoom-readout cia-tabular"
+              aria-label={`Reset zoom (${Math.round(zoom * 100)}%)`}
+              title="Reset zoom to 100%"
+              onClick={() => {
+                userManuallyZoomedRef.current = true;
+                setZoom(1);
+              }}
+            >
               {Math.round(zoom * 100)}%
-            </span>
+            </button>
             <Button
               size="sm"
               variant="ghost"
+              iconOnly
               aria-label="Zoom in"
-              onClick={() => setZoom((z) => Math.min(2.0, Number((z + 0.15).toFixed(2))))}
+              title="Zoom in"
+              onClick={() => {
+                userManuallyZoomedRef.current = true;
+                setZoom((z) => Math.min(2.0, Number((z + 0.15).toFixed(2))));
+              }}
             >
-              +
+              <Plus size={12} strokeWidth={1.75} />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="cia-ws-fit-btn"
+              title="Fit active page width to viewport"
+              onClick={() => {
+                userManuallyZoomedRef.current = false;
+                handleFitZoom();
+              }}
+            >
+              Fit
             </Button>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {/* Night Desk 3-Mode Slide Selector */}
-          <div
-            role="group"
-            aria-label="Night Desk slide mode"
-            style={{
-              display: 'flex',
-              border: '1px solid var(--cia-border-hairline)',
-              borderRadius: 'var(--cia-radius-xs)',
-              overflow: 'hidden',
-            }}
-          >
-            {(
-              [
-                { id: 'smart-night', label: 'Smart Night' },
-                { id: 'dimmed-daylight', label: 'Dimmed Daylight' },
-                { id: 'daylight-preview', label: 'Daylight Preview' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={slideNightMode === opt.id}
-                onClick={() => onSlideNightModeChange(opt.id)}
-                style={{
-                  border: 0,
-                  borderLeft: opt.id === 'smart-night' ? undefined : '1px solid var(--cia-border-hairline)',
-                  padding: '0 7px',
-                  height: 24,
-                  fontSize: 10.5,
-                  cursor: 'pointer',
-                  backgroundColor:
-                    slideNightMode === opt.id
-                      ? 'var(--cia-accent-crimson-tint)'
-                      : 'var(--cia-bg-surface)',
-                  color:
-                    slideNightMode === opt.id
-                      ? 'var(--cia-accent-crimson)'
-                      : 'var(--cia-text-secondary)',
-                  fontWeight: slideNightMode === opt.id ? 600 : 400,
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+        <div className="cia-ws-topbar-group cia-ws-topbar-actions">
+          {/* Night Desk 3-Mode Slide Selector (only shown in Night Desk mode) */}
+          {themeMode === 'night' && (
+            <div
+              role="group"
+              aria-label="Night Desk slide mode"
+              className="cia-ws-night-group"
+              title="Choose how sheets and PDF slides render in Night Desk"
+            >
+              {(
+                [
+                  { id: 'smart-night', label: 'Smart Night', hint: 'Dark slate paper with remapped inks' },
+                  { id: 'dimmed-daylight', label: 'Dimmed Daylight', hint: 'Softened low-glare daylight sheet' },
+                  { id: 'daylight-preview', label: 'Daylight Preview', hint: 'Exact exported ivory paper colors' },
+                ] as const
+              ).map((opt) => {
+                const isSelected = slideNightMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className="cia-ws-night-btn"
+                    aria-pressed={isSelected}
+                    title={opt.hint}
+                    onClick={() => onSlideNightModeChange(opt.id)}
+                    style={{
+                      borderLeft: opt.id === 'smart-night' ? undefined : '1px solid var(--cia-border-hairline)',
+                      borderBottom: isSelected ? '2px solid var(--cia-accent-crimson)' : '2px solid transparent',
+                      backgroundColor: isSelected
+                        ? 'var(--cia-accent-crimson-tint)'
+                        : 'var(--cia-bg-surface)',
+                      color: isSelected
+                        ? 'var(--cia-accent-crimson)'
+                        : 'var(--cia-text-secondary)',
+                      fontWeight: isSelected ? 600 : 400,
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <Button
             size="sm"
             variant="secondary"
             active={focusPauseGifs}
             aria-pressed={focusPauseGifs}
+            title={focusPauseGifs ? 'Resume animated GIFs' : 'Pause all animated GIFs for focused study'}
             onClick={() => setFocusPauseGifs((p) => !p)}
+            style={
+              focusPauseGifs
+                ? {
+                    borderColor: 'var(--cia-accent-crimson)',
+                    backgroundColor: 'var(--cia-accent-crimson-tint)',
+                    color: 'var(--cia-accent-crimson)',
+                  }
+                : undefined
+            }
           >
-            <Pause size={11} strokeWidth={1.75} />
+            {focusPauseGifs ? (
+              <Play size={11} strokeWidth={1.75} />
+            ) : (
+              <Pause size={11} strokeWidth={1.75} />
+            )}
             <span>Focus: Pause GIFs</span>
           </Button>
 
-          <Button
-            size="sm"
-            variant="ghost"
-            iconOnly
-            aria-label="Undo"
-            disabled={historyCounts.undo === 0}
-            onClick={handleUndo}
-          >
-            <Undo2 size={13} strokeWidth={1.75} />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            iconOnly
-            aria-label="Redo"
-            disabled={historyCounts.redo === 0}
-            onClick={handleRedo}
-          >
-            <Redo2 size={13} strokeWidth={1.75} />
-          </Button>
+          <span className="cia-ws-undo-group">
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              disabled={historyCounts.undo === 0}
+              onClick={handleUndo}
+            >
+              <Undo2 size={13} strokeWidth={1.75} />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              iconOnly
+              aria-label="Redo"
+              title="Redo (Ctrl+Shift+Z)"
+              disabled={historyCounts.redo === 0}
+              onClick={handleRedo}
+            >
+              <Redo2 size={13} strokeWidth={1.75} />
+            </Button>
+          </span>
 
           <Button
             size="sm"
             variant="secondary"
             active={stickerDrawerOpen}
+            title="Toggle Personal Sticker Drawer"
             onClick={() => setStickerDrawerOpen((o) => !o)}
           >
             <Shapes size={12} strokeWidth={1.75} />
@@ -2164,7 +2817,7 @@ export function StudyWorkspaceView({
             onClick={() => void handleExportPdf()}
           >
             <Download size={12} strokeWidth={1.75} />
-            <span>Export PDF</span>
+            <span>{exportingPdf ? 'Exporting...' : 'Export PDF'}</span>
           </Button>
 
           <Button
@@ -2172,6 +2825,7 @@ export function StudyWorkspaceView({
             variant="ghost"
             iconOnly
             aria-label={theme === 'night-desk' ? 'Switch to Light Desk' : 'Switch to Night Desk'}
+            title={theme === 'night-desk' ? 'Switch to Muji Light Desk' : 'Switch to Comfy Night Desk'}
             onClick={toggleTheme}
           >
             {theme === 'night-desk' ? (
@@ -2210,7 +2864,66 @@ export function StudyWorkspaceView({
       <div className="cia-ws-body">
         {renderToolRail()}
 
-        <div className="cia-ws-stage-scroll">
+        <div
+          className="cia-ws-stage-scroll"
+          ref={stageScrollRef}
+          onScroll={(e) => {
+            if (viewMode !== 'continuous-vertical' || pages.length <= 1) return;
+            if (Date.now() < programmaticScrollUntilRef.current) return;
+            const container = e.currentTarget;
+            const anchorY = container.scrollTop + Math.min(180, container.clientHeight * 0.25);
+            const sections = container.querySelectorAll<HTMLElement>('[data-testid^="workspace-page-"]');
+            let bestPageId: string | null = null;
+            let bestDist = Infinity;
+            sections.forEach((sec) => {
+              const top = sec.offsetTop;
+              const bottom = top + sec.offsetHeight;
+              const dist = anchorY >= top && anchorY <= bottom ? 0 : Math.min(Math.abs(anchorY - top), Math.abs(anchorY - bottom));
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestPageId = sec.getAttribute('data-testid')?.replace('workspace-page-', '') ?? null;
+              }
+            });
+            if (bestPageId && bestPageId !== activePage?.pageId) {
+              lastScrolledPageIdRef.current = bestPageId;
+              onActivePageChangeRef.current(bestPageId);
+            }
+          }}
+        >
+          {pages.length === 0 ? (
+            <div
+              style={{
+                maxWidth: 440,
+                margin: '48px auto',
+                padding: '28px 24px',
+                border: '1px dashed var(--cia-border-strong)',
+                borderRadius: 'var(--cia-radius-sm)',
+                backgroundColor: 'var(--cia-bg-surface)',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 12,
+              }}
+            >
+              <p style={{ margin: 0, fontSize: 13.5, fontWeight: 600, color: 'var(--cia-text-primary)' }}>
+                No pages in this notebook yet.
+              </p>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--cia-text-secondary)', lineHeight: 1.5 }}>
+                Return to Overview to insert study pages or import a lecture PDF.
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                <Button size="sm" variant="primary" onClick={onBackToOverview}>
+                  Back to Overview
+                </Button>
+                {onImportPdfFile && (
+                  <Button size="sm" variant="secondary" onClick={() => pdfInputRef.current?.click()}>
+                    Import PDF
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
           <div
             data-testid="workspace-surface-stage"
             data-view-mode={viewMode}
@@ -2271,7 +2984,9 @@ export function StudyWorkspaceView({
 
               const sheetBg = effectiveNightPaper
                 ? 'var(--cia-paper-night-slate)'
-                : 'var(--cia-paper-ivory)';
+                : dimmedDaylightSlide
+                  ? '#E6E1D6'
+                  : 'var(--cia-paper-ivory)';
 
               const isJumpTarget = jumpHighlight?.pageId === page.pageId;
               const hasSelectionHere =
@@ -2280,6 +2995,7 @@ export function StudyWorkspaceView({
               return (
                 <section
                   key={page.pageId}
+                  className="cia-ws-paper-sheet"
                   data-testid={`workspace-page-${page.pageId}`}
                   data-page-number={pageIdx + 1}
                   data-slide-night-mode={slideNightMode}
@@ -2287,6 +3003,7 @@ export function StudyWorkspaceView({
                   onPointerDown={(e) => handlePointerDownOnPage(page, e)}
                   onPointerMove={(e) => handlePointerMoveOnPage(page, e)}
                   onPointerUp={(e) => handlePointerUpOnPage(page, e)}
+                  onPointerCancel={handlePointerCancelOnPage}
                   style={{
                     position: 'absolute',
                     left: leftPx,
@@ -2296,7 +3013,6 @@ export function StudyWorkspaceView({
                     backgroundColor: sheetBg,
                     border: `1px solid ${activePage?.pageId === page.pageId ? 'var(--cia-border-strong)' : 'var(--cia-border-hairline)'}`,
                     borderRadius: 'var(--cia-radius-xs)',
-                    boxShadow: 'var(--cia-shadow-sheet)',
                     overflow: 'hidden',
                     isolation: 'isolate',
                     touchAction: tool === 'select' && !allowFingerDraw ? 'auto' : 'none',
@@ -2507,6 +3223,7 @@ export function StudyWorkspaceView({
                           {isEditing ? (
                             <textarea
                               autoFocus
+                              aria-label="Edit markdown note"
                               value={box.markdown}
                               onChange={(e) =>
                                 updatePageElements(
@@ -2520,6 +3237,12 @@ export function StudyWorkspaceView({
                                   'edit-markdown',
                                 )
                               }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape') {
+                                  e.stopPropagation();
+                                  setEditingMarkdownId(null);
+                                }
+                              }}
                               onBlur={() => setEditingMarkdownId(null)}
                               rows={4}
                               style={{
@@ -2531,6 +3254,7 @@ export function StudyWorkspaceView({
                                 fontFamily: 'var(--cia-font-mono)',
                                 fontSize: 11,
                                 padding: 6,
+                                resize: 'vertical',
                               }}
                             />
                           ) : (
@@ -2546,6 +3270,7 @@ export function StudyWorkspaceView({
                         key={tbl.id}
                         table={tbl}
                         zoom={zoom}
+                        isNightPaper={effectiveNightPaper}
                         isSelected={selectedIds.includes(tbl.id)}
                         onSelect={() => setSelectedIds([tbl.id])}
                         onUpdateCell={(row, col, markdown) => {
@@ -2627,8 +3352,12 @@ export function StudyWorkspaceView({
                         zoom={zoom}
                         frameIndex={gifTickSnapshot[gif.id] ?? gif.pausedFrame}
                         effectivelyPaused={focusPauseGifs || gif.paused}
+                        focusPaused={focusPauseGifs}
                         themeMode={effectiveNightPaper ? 'night' : 'light'}
                         previewUrl={mergedPreviewUrls[gif.assetSha256]}
+                        onFocusPausedClick={() => {
+                          setStatusNotice('Focus mode is pausing all GIFs — toggle Focus: Pause GIFs off to resume.');
+                        }}
                         onTogglePaused={() => {
                           gifSchedulerRef.current.toggleGifPaused(gif.id);
                           updatePageElements(
@@ -2673,6 +3402,21 @@ export function StudyWorkspaceView({
                           />
                         </div>
                       ) : null,
+                    )}
+
+                    {/* Active Shape Drag Preview */}
+                    {shapeDrag?.pageId === page.pageId && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: Math.min(shapeDrag.startX, shapeDrag.currX) * zoom,
+                          top: Math.min(shapeDrag.startY, shapeDrag.currY) * zoom,
+                          width: Math.max(4, Math.abs(shapeDrag.currX - shapeDrag.startX)) * zoom,
+                          height: Math.max(4, Math.abs(shapeDrag.currY - shapeDrag.startY)) * zoom,
+                          border: `1.5px solid ${resolveInkColorForTheme(activePreset.colorToken, effectiveNightPaper ? 'night' : 'light').hex}`,
+                          pointerEvents: 'none',
+                        }}
+                      />
                     )}
 
                     {/* Active Lasso Drag Marquee */}
@@ -2732,8 +3476,9 @@ export function StudyWorkspaceView({
                           onPointerDown={(e) => e.stopPropagation()}
                           style={{
                             position: 'absolute',
-                            left: Math.max(8, selectionRectPt.x * zoom),
-                            top: Math.max(8, (selectionRectPt.y - 34) * zoom),
+                            left: Math.max(8, Math.min(selectionRectPt.x * zoom, Math.max(8, w * zoom - 440))),
+                            top: Math.max(8, (selectionRectPt.y - 36) * zoom),
+                            maxWidth: Math.max(180, w * zoom - 16),
                             display: 'flex',
                             alignItems: 'center',
                             gap: 2,
@@ -2743,7 +3488,7 @@ export function StudyWorkspaceView({
                             backgroundColor: 'var(--cia-bg-surface)',
                             boxShadow: 'var(--cia-shadow-sheet)',
                             zIndex: 20,
-                            flexWrap: 'nowrap',
+                            flexWrap: 'wrap',
                           }}
                         >
                           <Button size="sm" variant="ghost" onClick={handleLassoRecolor}>
@@ -2817,6 +3562,7 @@ export function StudyWorkspaceView({
               );
             })}
           </div>
+          )}
         </div>
 
         <div
@@ -2832,7 +3578,7 @@ export function StudyWorkspaceView({
             stickers={stickers}
             side={dockSide === 'left' ? 'right' : 'left'}
             focusPauseGifs={focusPauseGifs}
-            previewUrlsBySha={stickerPreviewUrls}
+            previewUrlsBySha={mergedPreviewUrls}
             onClose={() => setStickerDrawerOpen(false)}
             onAddSticker={onAddSticker}
             onDeleteSticker={onDeleteSticker}
@@ -2843,21 +3589,39 @@ export function StudyWorkspaceView({
 
       {/* Phone (< 640px) Responsive Bottom Ink Bar */}
       <div className="cia-ws-phone-bar" aria-label="Mobile ink bar">
-        <Button
-          size="sm"
-          variant={allowFingerDraw ? 'primary' : 'secondary'}
-          aria-pressed={allowFingerDraw}
-          onClick={() => setAllowFingerDraw((prev) => !prev)}
-        >
-          {allowFingerDraw ? 'Finger Draw' : 'Scroll'}
-        </Button>
-
-        <Button size="sm" variant="secondary" onClick={handleQuickAddSticky}>
-          <Plus size={12} strokeWidth={1.75} />
-          <span>Sticky</span>
-        </Button>
-
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className="cia-ws-phone-tools">
+          <Button
+            size="sm"
+            variant={allowFingerDraw ? 'primary' : 'secondary'}
+            aria-pressed={allowFingerDraw}
+            onClick={() => setAllowFingerDraw((prev) => !prev)}
+          >
+            {allowFingerDraw ? 'Draw' : 'Scroll'}
+          </Button>
+          {toolButtons.filter((b) => b.id !== 'sticky').map((btn) => (
+            <Button
+              key={btn.id}
+              size="sm"
+              variant="ghost"
+              iconOnly
+              active={tool === btn.id}
+              aria-label={btn.label}
+              title={btn.label}
+              onClick={() => setTool(btn.id)}
+            >
+              {btn.icon}
+            </Button>
+          ))}
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            aria-label="Add sticky note"
+            title="Add sticky note"
+            onClick={handleQuickAddSticky}
+          >
+            <Plus size={14} strokeWidth={1.75} />
+          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -2883,10 +3647,12 @@ export function StudyWorkspaceView({
         <Button
           size="sm"
           variant="secondary"
+          iconOnly
+          aria-label="Camera"
+          title="Capture whiteboard photo"
           onClick={() => cameraInputRef.current?.click()}
         >
-          <Camera size={12} strokeWidth={1.75} />
-          <span>Camera</span>
+          <Camera size={14} strokeWidth={1.75} />
         </Button>
         <input
           ref={cameraInputRef}
