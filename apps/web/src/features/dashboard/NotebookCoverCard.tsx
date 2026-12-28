@@ -54,31 +54,20 @@ export function NotebookCoverCard({
     <article
       data-testid={`notebook-card-${notebook.id}`}
       data-size-preset={notebook.coverSpec.sizePreset}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'flex-start',
-        gap: 10,
-      }}
+      className="cia-shelf-card"
     >
       {/* Orthographic front elevation resting flat on desk (zero tilt/3D rotation) */}
       <div style={{ position: 'relative', display: 'inline-block' }}>
         <button
           type="button"
+          className="cia-cover-trigger"
           onClick={() => {
             if (!isTrash) onOpen(notebook.id);
           }}
           disabled={isTrash}
           aria-label={`Open ${notebook.title}`}
           style={{
-            display: 'block',
-            padding: 0,
-            border: 0,
-            background: 'transparent',
             cursor: isTrash ? 'default' : 'pointer',
-            borderRadius: '0 var(--cia-radius-md) var(--cia-radius-md) 0',
-            boxShadow:
-              '1px 0 0 var(--cia-rim-1), 2px 0 0 var(--cia-rim-2), 3px 0 0 var(--cia-rim-3), 0 1px 0 var(--cia-rim-1), 0 2px 0 var(--cia-rim-2), 0 3px 0 var(--cia-rim-3), var(--cia-shadow-cover)',
             opacity: isTrash ? 0.72 : 1,
           }}
         >
@@ -115,25 +104,16 @@ export function NotebookCoverCard({
         )}
       </div>
 
-      {/* Metadata & Flat Actions */}
-      <div style={{ width: dims.width, display: 'flex', flexDirection: 'column', gap: 5 }}>
+      {/* Metadata & Flat Actions (uniform floor height keeps physical covers level on shelf) */}
+      <div style={{ width: dims.width, minHeight: 74, display: 'flex', flexDirection: 'column', gap: 5 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 }}>
           <button
             type="button"
+            className="cia-cover-title-btn"
             disabled={isTrash}
             onClick={() => onOpen(notebook.id)}
             style={{
-              padding: 0,
-              border: 0,
-              background: 'transparent',
-              textAlign: 'left',
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: 'var(--cia-text-primary)',
               cursor: isTrash ? 'default' : 'pointer',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
             }}
             title={notebook.title}
           >

@@ -271,8 +271,29 @@ export function TabStrip<T extends string = string>({
   size = 'md',
   className,
 }: TabStripProps<T>): React.JSX.Element {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const enabled = tabs.filter((t) => !t.disabled);
+    if (enabled.length === 0) return;
+    const currentIdx = enabled.findIndex((t) => t.id === activeId);
+    let nextIdx = -1;
+    if (event.key === 'ArrowRight') nextIdx = (currentIdx + 1) % enabled.length;
+    else if (event.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + enabled.length) % enabled.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = enabled.length - 1;
+    if (nextIdx >= 0) {
+      event.preventDefault();
+      const target = enabled[nextIdx];
+      if (target) onChange(target.id);
+    }
+  };
+
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cx('cia-tabstrip', className)}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      onKeyDown={handleKeyDown}
+      className={cx('cia-tabstrip', className)}
+    >
       {tabs.map((tab) => {
         const selected = tab.id === activeId;
         return (
@@ -281,6 +302,7 @@ export function TabStrip<T extends string = string>({
             type="button"
             role="tab"
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
             disabled={tab.disabled}
             onClick={() => onChange(tab.id)}
             className={cx('cia-tab', size === 'sm' && 'cia-tab--sm')}

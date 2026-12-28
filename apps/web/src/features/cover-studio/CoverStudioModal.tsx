@@ -20,12 +20,20 @@ import {
   type CoverArtDrawable,
 } from './coverCompositor.js';
 
+export interface CoverStudioFolderOption {
+  id: string;
+  name: string;
+}
+
 export interface CoverStudioModalProps {
   open: boolean;
   mode: 'create' | 'edit';
   initialSpec: CoverSpec;
   initialArtImage?: CoverArtDrawable | null;
   pageCount?: number;
+  folders?: readonly CoverStudioFolderOption[];
+  defaultFolderId?: string | null;
+  onFolderSelect?: (folderId: string | null) => void;
   onCancel: () => void;
   onSave: (spec: CoverSpec, artImage: CoverArtDrawable | null) => void;
 }
@@ -36,10 +44,14 @@ export function CoverStudioModal({
   initialSpec,
   initialArtImage = null,
   pageCount = 0,
+  folders,
+  defaultFolderId = null,
+  onFolderSelect,
   onCancel,
   onSave,
 }: CoverStudioModalProps): React.JSX.Element | null {
   const [draft, setDraft] = useState<CoverSpec>(initialSpec);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(defaultFolderId);
   const [artImage, setArtImage] = useState<CoverArtDrawable | null>(initialArtImage);
   const [artError, setArtError] = useState<string | null>(null);
   const [artFilename, setArtFilename] = useState<string | null>(null);
@@ -49,11 +61,12 @@ export function CoverStudioModal({
   useEffect(() => {
     if (open) {
       setDraft(initialSpec);
+      setSelectedFolderId(defaultFolderId);
       setArtImage(initialArtImage);
       setArtError(null);
       setArtFilename(null);
     }
-  }, [open, initialSpec, initialArtImage]);
+  }, [open, initialSpec, initialArtImage, defaultFolderId]);
 
   useEffect(() => {
     if (!open) return;
@@ -212,29 +225,10 @@ export function CoverStudioModal({
           </Button>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(280px, 320px) 1fr',
-            flex: 1,
-            minHeight: 0,
-            overflow: 'auto',
-          }}
-        >
+        <div className="cia-cover-studio-body">
           {/* Left: Static Straight-On Cover Preview Stage */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 14,
-              padding: 24,
-              backgroundColor: 'var(--cia-bg-desk)',
-              borderRight: '1px solid var(--cia-border-hairline)',
-            }}
-          >
-            <div style={{ position: 'relative', display: 'inline-block' }}>
+          <div className="cia-cover-studio-stage">
+            <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
               <canvas
                 ref={canvasRef}
                 data-testid="cover-studio-preview"
@@ -244,7 +238,9 @@ export function CoverStudioModal({
                 style={{
                   display: 'block',
                   width: Math.round(dims.width * previewScale),
-                  height: Math.round(dims.height * previewScale),
+                  maxWidth: '100%',
+                  height: 'auto',
+                  aspectRatio: `${dims.width} / ${dims.height}`,
                   borderRadius: '0 var(--cia-radius-md) var(--cia-radius-md) 0',
                   boxShadow:
                     '1px 0 0 var(--cia-rim-1), 2px 0 0 var(--cia-rim-2), 3px 0 0 var(--cia-rim-3), 0 1px 0 var(--cia-rim-1), 0 2px 0 var(--cia-rim-2), 0 3px 0 var(--cia-rim-3), var(--cia-shadow-cover)',
@@ -263,9 +259,9 @@ export function CoverStudioModal({
           </div>
 
           {/* Right: Stationery Controls */}
-          <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14, overflow: 'auto' }}>
+          <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14, overflow: 'auto' }}>
             {/* Size & Stock */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="cia-cover-studio-two-col">
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
                   Paper Format
@@ -306,18 +302,43 @@ export function CoverStudioModal({
               </label>
             </div>
 
+            {folders && folders.length > 0 && (
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
+                  Subject
+                </span>
+                <Select
+                  aria-label="Subject"
+                  value={selectedFolderId ?? ''}
+                  onChange={(e) => {
+                    const next = e.target.value || null;
+                    setSelectedFolderId(next);
+                    onFolderSelect?.(next);
+                  }}
+                >
+                  <option value="">Unfiled</option>
+                  {folders.map((folder) => (
+                    <option key={folder.id} value={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+
             {/* Binding Selection */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
                 Left-Edge Binding
               </span>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              <div className="cia-cover-studio-two-col" style={{ gap: 6 }}>
                 {COVER_BINDING_OPTIONS.map((opt) => {
                   const selected = draft.binding === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
+                      className="cia-cover-studio-binding-btn"
                       aria-pressed={selected}
                       onClick={() =>
                         setDraft((prev) => ({
@@ -325,18 +346,6 @@ export function CoverStudioModal({
                           binding: opt.id as CoverBinding,
                         }))
                       }
-                      style={{
-                        textAlign: 'left',
-                        padding: '7px 9px',
-                        borderRadius: 'var(--cia-radius-sm)',
-                        border: `1px solid ${
-                          selected ? 'var(--cia-accent-crimson)' : 'var(--cia-border-hairline)'
-                        }`,
-                        backgroundColor: selected
-                          ? 'var(--cia-accent-crimson-tint)'
-                          : 'var(--cia-bg-surface)',
-                        cursor: 'pointer',
-                      }}
                     >
                       <div
                         style={{
@@ -347,7 +356,7 @@ export function CoverStudioModal({
                       >
                         {opt.label}
                       </div>
-                      <div style={{ fontSize: 10.5, color: 'var(--cia-text-muted)', marginTop: 2 }}>
+                      <div style={{ fontSize: 10.5, color: 'var(--cia-text-muted)', marginTop: 2, lineHeight: 1.35 }}>
                         {opt.description}
                       </div>
                     </button>
@@ -357,7 +366,7 @@ export function CoverStudioModal({
             </div>
 
             {/* Cover & Spine Color Swatches */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'start' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
                   Board Pigment
@@ -369,20 +378,12 @@ export function CoverStudioModal({
                       <button
                         key={swatch.hex}
                         type="button"
+                        className="cia-swatch-btn"
+                        data-active={active ? 'true' : undefined}
                         aria-label={`Board color ${swatch.name}`}
                         title={swatch.name}
                         onClick={() => setDraft((prev) => ({ ...prev, colorToken: swatch.hex }))}
-                        style={{
-                          width: 22,
-                          height: 22,
-                          padding: 0,
-                          borderRadius: 'var(--cia-radius-xs)',
-                          border: active
-                            ? '2px solid var(--cia-accent-crimson)'
-                            : '1px solid var(--cia-border-strong)',
-                          backgroundColor: swatch.hex,
-                          cursor: 'pointer',
-                        }}
+                        style={{ backgroundColor: swatch.hex }}
                       />
                     );
                   })}
@@ -402,22 +403,14 @@ export function CoverStudioModal({
                         <button
                           key={swatch.hex}
                           type="button"
+                          className="cia-swatch-btn"
+                          data-active={active ? 'true' : undefined}
                           aria-label={`Spine tape ${swatch.name}`}
                           title={swatch.name}
                           onClick={() =>
                             setDraft((prev) => ({ ...prev, spineColorToken: swatch.hex }))
                           }
-                          style={{
-                            width: 22,
-                            height: 22,
-                            padding: 0,
-                            borderRadius: 'var(--cia-radius-xs)',
-                            border: active
-                              ? '2px solid var(--cia-accent-crimson)'
-                              : '1px solid var(--cia-border-strong)',
-                            backgroundColor: swatch.hex,
-                            cursor: 'pointer',
-                          }}
+                          style={{ backgroundColor: swatch.hex }}
                         />
                       );
                     })}
@@ -427,7 +420,7 @@ export function CoverStudioModal({
             </div>
 
             {/* Label Fields */}
-            <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 110px', gap: 8 }}>
+            <div className="cia-cover-studio-label-row">
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
                   Course Code
@@ -466,7 +459,7 @@ export function CoverStudioModal({
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <div className="cia-cover-studio-two-col">
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--cia-text-secondary)' }}>
                   Label Position

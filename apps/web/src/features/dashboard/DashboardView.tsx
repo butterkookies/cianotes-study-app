@@ -15,12 +15,14 @@ import {
   ChevronRight,
   Clock,
   Folder as FolderIcon,
+  Menu,
   Moon,
   Plus,
   Search,
   Sun,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import type { CoverArtDrawable } from '../cover-studio/coverCompositor.js';
 import { NotebookCoverCard } from './NotebookCoverCard.js';
@@ -74,6 +76,7 @@ export function DashboardView({
   const [newSubjectName, setNewSubjectName] = useState('');
   const [importingPdf, setImportingPdf] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  const [railOpen, setRailOpen] = useState(false);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeNotebooks = useMemo(
@@ -163,39 +166,77 @@ export function DashboardView({
     });
   };
 
-  const navItemStyle = (active: boolean): React.CSSProperties => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-    height: 28,
-    padding: '0 10px',
-    borderRadius: 'var(--cia-radius-xs)',
-    border: active ? '1px solid var(--cia-border-hairline)' : '1px solid transparent',
-    backgroundColor: active ? 'var(--cia-bg-surface-subtle)' : 'transparent',
-    color: active ? 'var(--cia-text-primary)' : 'var(--cia-text-secondary)',
-    fontSize: 12,
-    fontWeight: active ? 600 : 400,
-    cursor: 'pointer',
-    textAlign: 'left',
-  });
+  const selectFilter = (next: ShelfFilter) => {
+    setFilter(next);
+    setRailOpen(false);
+  };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--cia-bg-desk)' }}>
-      {/* 220px Left Docked Stationery Rail */}
-      <Rail side="left" width={220} as="aside" aria-label="Library navigation">
+    <div className="cia-dashboard-shell">
+      <div
+        className="cia-dashboard-rail-scrim"
+        data-open={railOpen ? 'true' : undefined}
+        aria-hidden="true"
+        onClick={() => setRailOpen(false)}
+      />
+
+      {/* 220px Left Docked Stationery Rail (slide-over drawer on mobile) */}
+      <Rail
+        side="left"
+        as="aside"
+        aria-label="Library navigation"
+        className="cia-dashboard-rail"
+        data-open={railOpen ? 'true' : undefined}
+      >
         <div
           style={{
             padding: '14px 14px 12px',
             borderBottom: '1px solid var(--cia-border-hairline)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--cia-text-primary)' }}>
-            CiaNotes
+          <div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+                color: 'var(--cia-text-primary)',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-block',
+                  width: 8,
+                  height: 8,
+                  backgroundColor: 'var(--cia-accent-crimson)',
+                  borderRadius: '1px',
+                  flexShrink: 0,
+                }}
+              />
+              <span>CiaNotes</span>
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--cia-text-muted)', marginTop: 2 }}>
+              {theme === 'night-desk' ? 'Comfy Night Desk' : 'Muji Stationery Desk'}
+            </div>
           </div>
-          <div style={{ fontSize: 10.5, color: 'var(--cia-text-muted)', marginTop: 1 }}>
-            {theme === 'night-desk' ? 'Comfy Night Desk' : 'Muji Stationery Desk'}
-          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            iconOnly
+            className="cia-dashboard-close-rail-btn"
+            aria-label="Close library navigation"
+            onClick={() => setRailOpen(false)}
+          >
+            <X size={14} strokeWidth={1.75} />
+          </Button>
         </div>
 
         <nav style={{ flex: 1, overflow: 'auto', padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -204,10 +245,11 @@ export function DashboardView({
             <div
               style={{
                 padding: '0 10px 4px',
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 600,
                 color: 'var(--cia-text-muted)',
-                letterSpacing: '0.02em',
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
               }}
             >
               Quick Views
@@ -215,9 +257,10 @@ export function DashboardView({
 
             <button
               type="button"
-              onClick={() => setFilter({ kind: 'recent' })}
+              className="cia-nav-item"
+              data-active={filter.kind === 'recent' ? 'true' : undefined}
+              onClick={() => selectFilter({ kind: 'recent' })}
               aria-current={filter.kind === 'recent' ? 'page' : undefined}
-              style={navItemStyle(filter.kind === 'recent')}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <Clock size={13} strokeWidth={1.75} />
@@ -230,9 +273,10 @@ export function DashboardView({
 
             <button
               type="button"
-              onClick={() => setFilter({ kind: 'bookmarks' })}
+              className="cia-nav-item"
+              data-active={filter.kind === 'bookmarks' ? 'true' : undefined}
+              onClick={() => selectFilter({ kind: 'bookmarks' })}
               aria-current={filter.kind === 'bookmarks' ? 'page' : undefined}
-              style={navItemStyle(filter.kind === 'bookmarks')}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <Bookmark size={13} strokeWidth={1.75} />
@@ -245,9 +289,10 @@ export function DashboardView({
 
             <button
               type="button"
-              onClick={() => setFilter({ kind: 'trash' })}
+              className="cia-nav-item"
+              data-active={filter.kind === 'trash' ? 'true' : undefined}
+              onClick={() => selectFilter({ kind: 'trash' })}
               aria-current={filter.kind === 'trash' ? 'page' : undefined}
-              style={navItemStyle(filter.kind === 'trash')}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <Trash2 size={13} strokeWidth={1.75} />
@@ -274,10 +319,11 @@ export function DashboardView({
             >
               <span
                 style={{
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: 600,
                   color: 'var(--cia-text-muted)',
-                  letterSpacing: '0.02em',
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
                 }}
               >
                 Subjects
@@ -285,19 +331,12 @@ export function DashboardView({
               {onCreateFolder && (
                 <button
                   type="button"
+                  className="cia-subject-add-btn"
                   aria-label="Add subject folder"
                   onClick={() => setAddingSubject((v) => !v)}
-                  style={{
-                    border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: 'var(--cia-radius-xs)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--cia-text-secondary)',
-                    fontSize: 10,
-                    padding: '1px 5px',
-                    cursor: 'pointer',
-                  }}
                 >
-                  + Subject
+                  <Plus size={10} strokeWidth={2} />
+                  <span>Subject</span>
                 </button>
               )}
             </div>
@@ -401,9 +440,11 @@ export function DashboardView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFilter({ kind: 'folder', folderId: parent.id })}
+                      className="cia-nav-item"
+                      data-active={parentActive ? 'true' : undefined}
+                      onClick={() => selectFilter({ kind: 'folder', folderId: parent.id })}
                       aria-current={parentActive ? 'page' : undefined}
-                      style={{ ...navItemStyle(parentActive), paddingLeft: 4 }}
+                      style={{ paddingLeft: 4 }}
                     >
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                         <FolderIcon size={12} strokeWidth={1.75} />
@@ -425,9 +466,11 @@ export function DashboardView({
                         <button
                           key={child.id}
                           type="button"
-                          onClick={() => setFilter({ kind: 'folder', folderId: child.id })}
+                          className="cia-nav-item"
+                          data-active={active ? 'true' : undefined}
+                          onClick={() => selectFilter({ kind: 'folder', folderId: child.id })}
                           aria-current={active ? 'page' : undefined}
-                          style={{ ...navItemStyle(active), paddingLeft: 28 }}
+                          style={{ paddingLeft: 28 }}
                         >
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                             <span
@@ -437,6 +480,7 @@ export function DashboardView({
                                 height: 8,
                                 borderRadius: 'var(--cia-radius-xs)',
                                 backgroundColor: child.colorToken,
+                                border: '1px solid var(--cia-border-strong)',
                                 flexShrink: 0,
                               }}
                             />
@@ -491,30 +535,42 @@ export function DashboardView({
       </Rail>
 
       {/* Main Shelf Workspace */}
-      <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            padding: '12px 24px',
-            borderBottom: '1px solid var(--cia-border-hairline)',
-            backgroundColor: 'var(--cia-bg-surface)',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-            <h1 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: 'var(--cia-text-primary)' }}>
-              {viewTitle}
-            </h1>
-            <span className="cia-tabular" style={{ fontSize: 11.5, color: 'var(--cia-text-muted)' }}>
-              {visibleNotebooks.length} {visibleNotebooks.length === 1 ? 'notebook' : 'notebooks'}
-            </span>
+      <main className="cia-dashboard-main">
+        <header className="cia-dashboard-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <Button
+              size="sm"
+              variant="secondary"
+              iconOnly
+              className="cia-dashboard-menu-btn"
+              aria-label="Open library navigation"
+              onClick={() => setRailOpen(true)}
+            >
+              <Menu size={14} strokeWidth={1.75} />
+            </Button>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
+              <h1
+                style={{
+                  margin: 0,
+                  fontSize: 15,
+                  fontWeight: 600,
+                  fontFamily: 'var(--cia-font-serif)',
+                  color: 'var(--cia-text-primary)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {viewTitle}
+              </h1>
+              <span className="cia-tabular" style={{ fontSize: 11.5, color: 'var(--cia-text-muted)', whiteSpace: 'nowrap' }}>
+                {visibleNotebooks.length} {visibleNotebooks.length === 1 ? 'notebook' : 'notebooks'}
+              </span>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', width: 210 }}>
+          <div className="cia-dashboard-header-controls">
+            <div className="cia-dashboard-search">
               <Search
                 size={13}
                 strokeWidth={1.75}
@@ -532,8 +588,33 @@ export function DashboardView({
                 placeholder="Filter by title or code"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                style={{ paddingLeft: 26 }}
+                style={{ paddingLeft: 26, paddingRight: query ? 26 : 9 }}
               />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear filter"
+                  onClick={() => setQuery('')}
+                  style={{
+                    position: 'absolute',
+                    right: 4,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: 20,
+                    height: 20,
+                    padding: 0,
+                    border: 0,
+                    background: 'transparent',
+                    color: 'var(--cia-text-muted)',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <X size={12} strokeWidth={1.75} />
+                </button>
+              )}
             </div>
             {onImportPdfNotebook && (
               <>
@@ -578,7 +659,7 @@ export function DashboardView({
           </div>
         </header>
 
-        <div style={{ flex: 1, padding: '28px 32px', overflow: 'auto' }}>
+        <div className="cia-dashboard-content">
           {importError && (
             <div
               role="alert"
@@ -621,32 +702,45 @@ export function DashboardView({
           {visibleNotebooks.length === 0 ? (
             <div
               style={{
-                padding: '48px 24px',
+                padding: '52px 24px',
                 textAlign: 'center',
                 border: '1px dashed var(--cia-border-strong)',
                 borderRadius: 'var(--cia-radius-sm)',
                 backgroundColor: 'var(--cia-bg-surface)',
                 color: 'var(--cia-text-muted)',
                 fontSize: 12.5,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 12,
               }}
             >
-              {filter.kind === 'trash'
-                ? 'Trash is empty.'
-                : filter.kind === 'bookmarks'
-                  ? 'No bookmarked notebooks yet.'
-                  : 'No notebooks match this view.'}
+              <span>
+                {filter.kind === 'trash'
+                  ? 'Trash is empty.'
+                  : filter.kind === 'bookmarks'
+                    ? 'No bookmarked notebooks yet.'
+                    : 'No notebooks match this view.'}
+              </span>
+              {query.trim() ? (
+                <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
+                  Clear filter
+                </Button>
+              ) : filter.kind !== 'trash' && filter.kind !== 'bookmarks' ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onNewNotebook(filter.kind === 'folder' ? filter.folderId : null)}
+                >
+                  <Plus size={12} strokeWidth={1.75} />
+                  <span>New Notebook</span>
+                </Button>
+              ) : null}
             </div>
           ) : (
             <div
               data-testid="notebook-shelf"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'flex-end',
-                gap: '34px 28px',
-                paddingBottom: 20,
-                borderBottom: '1px solid var(--cia-border-hairline)',
-              }}
+              className="cia-shelf-grid"
             >
               {visibleNotebooks.map((nb) => (
                 <NotebookCoverCard

@@ -345,30 +345,17 @@ export function GeminiStudyDrawer({
   };
 
   return (
-    <aside
-      aria-label="AI Study drawer"
-      data-testid="gemini-study-drawer"
-      style={{
-        position: 'fixed',
-        top: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 40,
-        width: 'min(360px, 100vw)',
-        minWidth: 0,
-        maxWidth: '100vw',
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--cia-bg-surface)',
-        color: 'var(--cia-text-primary)',
-        borderLeft: '1px solid var(--cia-border-hairline)',
-        borderRadius: '0px',
-        boxShadow: 'var(--cia-shadow-cover)',
-        overflow: 'hidden',
-        flexShrink: 0,
-      }}
-    >
+    <>
+      <div
+        className="cia-gemini-scrim"
+        aria-hidden="true"
+        onClick={onClose}
+      />
+      <aside
+        aria-label="AI Study drawer"
+        data-testid="gemini-study-drawer"
+        className="cia-gemini-drawer"
+      >
       <div
         style={{
           display: 'flex',
@@ -504,13 +491,12 @@ export function GeminiStudyDrawer({
                 <Divider />
                 <div
                   data-testid="ai-transcribe-output"
+                  className="cia-md-prose"
                   style={{
-                    padding: '10px',
+                    padding: '12px',
                     border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: '2px',
+                    borderRadius: 'var(--cia-radius-xs)',
                     backgroundColor: 'var(--cia-bg-surface-elevated)',
-                    fontSize: '12px',
-                    lineHeight: 1.5,
                   }}
                   dangerouslySetInnerHTML={{ __html: transcribeHtml }}
                 />
@@ -561,21 +547,11 @@ export function GeminiStudyDrawer({
               <span>Deep Derivation</span>
             </label>
             <textarea
+              className="cia-textarea"
               value={explainPrompt}
               onChange={(e) => setExplainPrompt(e.target.value)}
               placeholder="Optional focus question..."
               rows={2}
-              style={{
-                width: '100%',
-                padding: '8px',
-                borderRadius: '3px',
-                border: '1px solid var(--cia-border-hairline)',
-                backgroundColor: 'var(--cia-bg-surface)',
-                color: 'var(--cia-text-primary)',
-                fontFamily: 'var(--cia-font-sans)',
-                fontSize: '12px',
-                resize: 'vertical',
-              }}
             />
             <Button variant="primary" size="sm" onClick={runExplain} disabled={loading}>
               {loading ? 'Explaining...' : 'Explain Selection'}
@@ -586,13 +562,12 @@ export function GeminiStudyDrawer({
                 <Divider />
                 <div
                   data-testid="ai-explain-output"
+                  className="cia-md-prose"
                   style={{
-                    padding: '10px',
+                    padding: '12px',
                     border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: '2px',
+                    borderRadius: 'var(--cia-radius-xs)',
                     backgroundColor: 'var(--cia-bg-surface-elevated)',
-                    fontSize: '12px',
-                    lineHeight: 1.5,
                   }}
                   dangerouslySetInnerHTML={{ __html: explainHtml }}
                 />
@@ -641,13 +616,12 @@ export function GeminiStudyDrawer({
                 <Divider />
                 <div
                   data-testid="ai-study-prep-summary"
+                  className="cia-md-prose"
                   style={{
-                    padding: '10px',
+                    padding: '12px',
                     border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: '2px',
+                    borderRadius: 'var(--cia-radius-xs)',
                     backgroundColor: 'var(--cia-bg-surface-elevated)',
-                    fontSize: '12px',
-                    lineHeight: 1.5,
                   }}
                   dangerouslySetInnerHTML={{ __html: studySummaryHtml }}
                 />
@@ -701,12 +675,14 @@ export function GeminiStudyDrawer({
                           <Badge>{card.cardType}</Badge>
                         </div>
                         <div
+                          className="cia-md-prose"
                           dangerouslySetInnerHTML={{ __html: safeRenderMarkdown(card.frontMarkdown) }}
                         />
                         <div
+                          className="cia-md-prose"
                           style={{
-                            marginTop: '4px',
-                            paddingTop: '4px',
+                            marginTop: '6px',
+                            paddingTop: '6px',
                             borderTop: '1px solid var(--cia-border-hairline)',
                             color: 'var(--cia-text-secondary)',
                           }}
@@ -736,22 +712,12 @@ export function GeminiStudyDrawer({
               Ask a question across this notebook and jump straight to cited pages.
             </p>
             <textarea
+              className="cia-textarea"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask about definitions, proofs, or examples..."
               aria-label="Ask Notebook question"
               rows={2}
-              style={{
-                width: '100%',
-                padding: '8px',
-                borderRadius: '3px',
-                border: '1px solid var(--cia-border-hairline)',
-                backgroundColor: 'var(--cia-bg-surface)',
-                color: 'var(--cia-text-primary)',
-                fontFamily: 'var(--cia-font-sans)',
-                fontSize: '12px',
-                resize: 'vertical',
-              }}
             />
             <Button variant="primary" size="sm" onClick={runAskNotebook} disabled={loading}>
               {loading ? 'Searching...' : 'Ask Notebook'}
@@ -762,13 +728,12 @@ export function GeminiStudyDrawer({
                 <Divider />
                 <div
                   data-testid="ai-ask-output"
+                  className="cia-md-prose"
                   style={{
-                    padding: '10px',
+                    padding: '12px',
                     border: '1px solid var(--cia-border-hairline)',
-                    borderRadius: '2px',
+                    borderRadius: 'var(--cia-radius-xs)',
                     backgroundColor: 'var(--cia-bg-surface-elevated)',
-                    fontSize: '12px',
-                    lineHeight: 1.5,
                   }}
                   dangerouslySetInnerHTML={{ __html: askAnswerHtml }}
                 />
@@ -783,21 +748,9 @@ export function GeminiStudyDrawer({
                         <button
                           key={`${citation.pageId}-${citation.pageNumber}`}
                           type="button"
+                          className="cia-citation-btn"
                           onClick={() => onJumpToPage(citation.pageId)}
                           title={citation.excerpt}
-                          style={{
-                            height: '24px',
-                            padding: '0 8px',
-                            borderRadius: '2px',
-                            border: '1px solid var(--cia-accent-crimson)',
-                            backgroundColor: 'var(--cia-accent-crimson-tint)',
-                            color: 'var(--cia-accent-crimson)',
-                            fontFamily: 'var(--cia-font-sans)',
-                            fontSize: '11px',
-                            fontWeight: 500,
-                            fontVariantNumeric: 'tabular-nums',
-                            cursor: 'pointer',
-                          }}
                         >
                           [p. {citation.pageNumber}]
                         </button>
@@ -829,6 +782,7 @@ export function GeminiStudyDrawer({
           </section>
         )}
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

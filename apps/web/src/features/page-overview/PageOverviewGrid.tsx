@@ -102,7 +102,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
         maxHeight: 196,
         margin: '0 auto',
         position: 'relative',
-        backgroundColor: 'var(--cia-paper-ivory)',
+        backgroundColor: 'var(--cia-thumb-paper)',
         border: '1px solid var(--cia-border-strong)',
         borderRadius: 'var(--cia-radius-xs)',
         overflow: 'hidden',
@@ -118,24 +118,24 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
-            backgroundColor: '#FAF9F6',
-            color: '#524E47',
+            backgroundColor: 'var(--cia-thumb-paper)',
+            color: 'var(--cia-thumb-ink)',
           }}
         >
-          <div style={{ width: '58%', height: 6, backgroundColor: '#524E47', opacity: 0.72 }} />
-          <div style={{ width: '82%', height: 3, backgroundColor: '#C8C2B6' }} />
-          <div style={{ width: '74%', height: 3, backgroundColor: '#C8C2B6' }} />
+          <div style={{ width: '58%', height: 6, backgroundColor: 'var(--cia-thumb-ink)', opacity: 0.72 }} />
+          <div style={{ width: '82%', height: 3, backgroundColor: 'var(--cia-thumb-strong)' }} />
+          <div style={{ width: '74%', height: 3, backgroundColor: 'var(--cia-thumb-strong)' }} />
           <div
             style={{
               flex: 1,
               marginTop: 4,
-              border: '1px solid #DFDBD2',
-              backgroundColor: '#F4F1EA',
+              border: '1px solid var(--cia-thumb-rule)',
+              backgroundColor: 'var(--cia-thumb-card)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: 10,
-              color: '#767168',
+              color: 'var(--cia-thumb-muted)',
             }}
           >
             Slide {page.sourcePageIndex + 1}
@@ -143,7 +143,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
           {rotation > 0 && (
             <span
               className="cia-tabular"
-              style={{ fontSize: 9.5, color: '#9E3B33', alignSelf: 'flex-end' }}
+              style={{ fontSize: 9.5, color: 'var(--cia-accent-crimson)', alignSelf: 'flex-end' }}
             >
               {rotation}°
             </span>
@@ -154,7 +154,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
           viewBox="0 0 100 130"
           preserveAspectRatio="none"
           aria-hidden="true"
-          style={{ width: '100%', height: '100%', display: 'block', backgroundColor: '#FAF9F6' }}
+          style={{ width: '100%', height: '100%', display: 'block', backgroundColor: 'var(--cia-thumb-paper)' }}
         >
           {templateId === 'ruled' &&
             Array.from({ length: 11 }, (_, idx) => (
@@ -164,7 +164,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
                 y1={14 + idx * 10}
                 x2="92"
                 y2={14 + idx * 10}
-                stroke="#DFDBD2"
+                stroke="var(--cia-thumb-rule)"
                 strokeWidth="0.8"
               />
             ))}
@@ -177,7 +177,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
                   y1={idx * 13}
                   x2="100"
                   y2={idx * 13}
-                  stroke="#E2DDD3"
+                  stroke="var(--cia-thumb-rule)"
                   strokeWidth="0.7"
                 />
               ))}
@@ -188,7 +188,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
                   y1="0"
                   x2={idx * 12.5}
                   y2="130"
-                  stroke="#E2DDD3"
+                  stroke="var(--cia-thumb-rule)"
                   strokeWidth="0.7"
                 />
               ))}
@@ -202,15 +202,15 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
                   cx={10 + c * 16}
                   cy={14 + r * 15}
                   r="1"
-                  fill="#C8C2B6"
+                  fill="var(--cia-thumb-strong)"
                 />
               )),
             )}
           {templateId === 'cornell' && (
             <>
-              <line x1="0" y1="18" x2="100" y2="18" stroke="#C8C2B6" strokeWidth="1" />
-              <line x1="28" y1="18" x2="28" y2="108" stroke="#C8C2B6" strokeWidth="1" />
-              <line x1="0" y1="108" x2="100" y2="108" stroke="#C8C2B6" strokeWidth="1" />
+              <line x1="0" y1="18" x2="100" y2="18" stroke="var(--cia-thumb-strong)" strokeWidth="1" />
+              <line x1="28" y1="18" x2="28" y2="108" stroke="var(--cia-thumb-strong)" strokeWidth="1" />
+              <line x1="0" y1="108" x2="100" y2="108" stroke="var(--cia-thumb-strong)" strokeWidth="1" />
               {Array.from({ length: 8 }, (_, idx) => (
                 <line
                   key={idx}
@@ -218,7 +218,7 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
                   y1={28 + idx * 10}
                   x2="94"
                   y2={28 + idx * 10}
-                  stroke="#E2DDD3"
+                  stroke="var(--cia-thumb-rule)"
                   strokeWidth="0.7"
                 />
               ))}
@@ -226,10 +226,10 @@ function PageThumbnailArtwork({ page }: { page: PageDescriptor }): React.JSX.Ele
           )}
           {templateId === 'planner' && (
             <>
-              <rect x="8" y="10" width="84" height="16" fill="none" stroke="#C8C2B6" strokeWidth="0.8" />
-              <rect x="8" y="34" width="40" height="44" fill="none" stroke="#D5CFC3" strokeWidth="0.8" />
-              <rect x="52" y="34" width="40" height="44" fill="none" stroke="#D5CFC3" strokeWidth="0.8" />
-              <rect x="8" y="84" width="84" height="36" fill="none" stroke="#D5CFC3" strokeWidth="0.8" />
+              <rect x="8" y="10" width="84" height="16" fill="none" stroke="var(--cia-thumb-strong)" strokeWidth="0.8" />
+              <rect x="8" y="34" width="40" height="44" fill="none" stroke="var(--cia-thumb-rule)" strokeWidth="0.8" />
+              <rect x="52" y="34" width="40" height="44" fill="none" stroke="var(--cia-thumb-rule)" strokeWidth="0.8" />
+              <rect x="8" y="84" width="84" height="36" fill="none" stroke="var(--cia-thumb-rule)" strokeWidth="0.8" />
             </>
           )}
         </svg>
@@ -478,38 +478,22 @@ export function PageOverviewGrid({
 
   const handleBulkExport = () => {
     setStatusNotice(
-      `Queued ${selectedIds.size} page(s) for client-side PDF export (wires in Phase 2 pdf-export.worker.ts).`,
+      `Queued ${selectedIds.size} page(s) for client-side PDF export.`,
     );
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', backgroundColor: 'var(--cia-bg-desk)' }}>
       {/* Header Bar */}
-      <header
-        style={{
-          backgroundColor: 'var(--cia-bg-surface)',
-          borderBottom: '1px solid var(--cia-border-hairline)',
-          padding: '12px 24px 0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-        }}
-      >
+      <header className="cia-overview-header">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
             {/* Breadcrumb */}
             <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--cia-text-muted)' }}>
               <button
                 type="button"
+                className="cia-breadcrumb-link"
                 onClick={onBackToDashboard}
-                style={{
-                  padding: 0,
-                  border: 0,
-                  background: 'transparent',
-                  color: 'var(--cia-text-secondary)',
-                  cursor: 'pointer',
-                  fontSize: 11,
-                }}
               >
                 Subjects
               </button>
@@ -539,7 +523,7 @@ export function PageOverviewGrid({
                         setEditingTitle(false);
                       }
                     }}
-                    style={{ width: 260, height: 28 }}
+                    style={{ width: 'min(260px, 60vw)', height: 28 }}
                   />
                   <Button size="sm" variant="primary" onClick={commitTitle}>
                     <Check size={12} strokeWidth={1.75} />
@@ -548,7 +532,15 @@ export function PageOverviewGrid({
                 </div>
               ) : (
                 <>
-                  <h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--cia-text-primary)' }}>
+                  <h1
+                    style={{
+                      margin: 0,
+                      fontSize: 16,
+                      fontWeight: 600,
+                      fontFamily: 'var(--cia-font-serif)',
+                      color: 'var(--cia-text-primary)',
+                    }}
+                  >
                     {notebook.title}
                   </h1>
                   <Button
@@ -706,17 +698,9 @@ export function PageOverviewGrid({
         ))}
 
       {activeTab === 'overview' && (
-        <main style={{ flex: 1, padding: '16px 24px 36px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <main className="cia-overview-main">
           {/* Filter Strip + Multi-Select Bar */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              gap: 12,
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="cia-overview-filters">
             <TabStrip
               ariaLabel="Page filters"
               size="sm"
@@ -846,12 +830,7 @@ export function PageOverviewGrid({
           ) : (
             <div
               data-testid="page-overview-grid"
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'stretch',
-                gap: '20px 6px',
-              }}
+              className="cia-page-overview-grid"
             >
               {visiblePages.map((page) => {
                 const orderedIdx = orderedPages.findIndex((p) => p.pageId === page.pageId);
@@ -863,6 +842,9 @@ export function PageOverviewGrid({
                   <React.Fragment key={page.pageId}>
                     <article
                       data-testid={`page-card-${page.pageId}`}
+                      className="cia-page-card"
+                      data-highlight={isDragOver ? 'true' : undefined}
+                      data-selected={selected ? 'true' : undefined}
                       draggable={filter === 'all'}
                       onDragStart={(e) => {
                         setDraggedPageId(page.pageId);
@@ -890,20 +872,6 @@ export function PageOverviewGrid({
                         setDragOverPageId(null);
                       }}
                       style={{
-                        width: 176,
-                        padding: 10,
-                        borderRadius: 'var(--cia-radius-sm)',
-                        border: `1px solid ${
-                          isDragOver || selected
-                            ? 'var(--cia-accent-crimson)'
-                            : 'var(--cia-border-hairline)'
-                        }`,
-                        backgroundColor: selected
-                          ? 'var(--cia-accent-crimson-tint)'
-                          : 'var(--cia-bg-surface)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 8,
                         opacity: draggedPageId === page.pageId ? 0.5 : 1,
                       }}
                     >
@@ -947,18 +915,11 @@ export function PageOverviewGrid({
                       {/* Thumbnail Preview */}
                       <button
                         type="button"
+                        className="cia-page-thumb-btn"
                         aria-label={`Open page ${orderedIdx + 1} in Study Canvas`}
                         onClick={() => {
                           onOpenPageInCanvas?.(page.pageId);
                           setActiveTab('study-canvas');
-                        }}
-                        style={{
-                          display: 'block',
-                          width: '100%',
-                          padding: 0,
-                          border: 0,
-                          background: 'transparent',
-                          cursor: 'pointer',
                         }}
                       >
                         <PageThumbnailArtwork page={page} />
@@ -985,7 +946,10 @@ export function PageOverviewGrid({
                       </div>
 
                       {/* Per-page controls */}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, marginTop: 'auto' }}>
+                      <div
+                        className="cia-page-action-row"
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginTop: 'auto' }}
+                      >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                           <Button
                             size="sm"
@@ -1052,14 +1016,8 @@ export function PageOverviewGrid({
                     </article>
 
                     {/* Interleave '+' insertion button after every thumbnail */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: 24,
-                      }}
-                    >
+                    <div className="cia-page-interleave-slot">
+                      <span className="cia-page-interleave-line" aria-hidden="true" />
                       <Button
                         size="sm"
                         variant={insertSlotIndex === orderedIdx ? 'primary' : 'ghost'}
@@ -1081,6 +1039,7 @@ export function PageOverviewGrid({
                       >
                         <Plus size={12} strokeWidth={1.75} />
                       </Button>
+                      <span className="cia-page-interleave-line" aria-hidden="true" />
                     </div>
                   </React.Fragment>
                 );
