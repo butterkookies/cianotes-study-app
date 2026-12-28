@@ -403,7 +403,7 @@ export function createInitialWorkspaceElements(
     index: keys[6] ?? 'a6',
     layer: 'dom-overlay',
     xPt: 52,
-    yPt: 432,
+    yPt: 472,
     widthPt: 164,
     heightPt: 84,
     angleRad: 0,

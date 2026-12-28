@@ -260,6 +260,22 @@ const WORKSPACE_CSS = `
   min-width: 0;
   max-width: 100%;
 }
+.cia-ws-layout-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.cia-ws-undo-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.cia-ws-table-cell p {
+  margin: 0;
+}
+.cia-ws-table-cell p + p {
+  margin-top: 2px;
+}
 .cia-ws-title {
   font-size: 12px;
   font-weight: 600;
@@ -356,15 +372,38 @@ const WORKSPACE_CSS = `
   .cia-ws-stage-scroll {
     padding: 8px;
   }
-  .cia-ws-hide-phone {
+  .cia-ws-hide-phone,
+  .cia-ws-layout-group,
+  .cia-ws-undo-group,
+  .cia-ws-back-label,
+  .cia-ws-fit-btn {
     display: none;
+  }
+  .cia-ws-topbar {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .cia-ws-topbar-left {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+  .cia-ws-topbar-left .cia-ws-title {
+    max-width: 104px;
+    flex-shrink: 1;
   }
   .cia-ws-topbar-actions {
     width: 100%;
     overflow-x: auto;
     flex-wrap: nowrap;
-    padding-bottom: 2px;
-    scrollbar-width: thin;
+    gap: 4px;
+    padding-bottom: 1px;
+    scrollbar-width: none;
+  }
+  .cia-ws-topbar-actions > * {
+    flex-shrink: 0;
   }
   .cia-ws-phone-bar {
     display: flex;
@@ -1020,6 +1059,7 @@ function MujiTableOverlay({
                 return (
                   <td
                     key={c}
+                    className="cia-ws-table-cell"
                     style={{
                       width: colW * zoom,
                       border: `1px solid ${hairline}`,
@@ -1279,25 +1319,42 @@ export function StudyWorkspaceView({
     if (!activePage || viewMode !== 'continuous-vertical') return;
     if (lastScrolledPageIdRef.current === activePage.pageId) return;
     const isInitial = lastScrolledPageIdRef.current === null;
-    lastScrolledPageIdRef.current = activePage.pageId;
-    if (isInitial && activePageIndex === 0) return;
+    if (isInitial && activePageIndex === 0) {
+      lastScrolledPageIdRef.current = activePage.pageId;
+      return;
+    }
 
-    const rafId = window.requestAnimationFrame(() => {
+    let cancelled = false;
+    let raf2 = 0;
+    const performScroll = () => {
+      if (cancelled) return;
       const container = stageScrollRef.current;
       const targetEl = container?.querySelector(
         `[data-testid="workspace-page-${activePage.pageId}"]`,
       ) as HTMLElement | null;
       if (!container || !targetEl) return;
-      programmaticScrollUntilRef.current = Date.now() + 500;
       const top = Math.max(0, targetEl.offsetTop - 16);
+      if (activePageIndex > 0 && top === 0 && container.scrollHeight <= container.clientHeight) {
+        return;
+      }
+      programmaticScrollUntilRef.current = Date.now() + 600;
       if (typeof container.scrollTo === 'function') {
         container.scrollTo({ top, behavior: 'auto' });
-      } else {
-        container.scrollTop = top;
       }
+      container.scrollTop = top;
+      lastScrolledPageIdRef.current = activePage.pageId;
+    };
+
+    const raf1 = window.requestAnimationFrame(() => {
+      performScroll();
+      raf2 = window.requestAnimationFrame(performScroll);
     });
-    return () => window.cancelAnimationFrame(rafId);
-  }, [activePage?.pageId, activePageIndex, viewMode, zoom]);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [activePage?.pageId, activePageIndex, viewMode, zoom, placements.length]);
 
   // Register GIF elements and run GifFrameScheduler loop (only re-render when frame index changes)
   const lastGifSnapRef = useRef<Record<string, number>>({});
@@ -2478,12 +2535,20 @@ export function StudyWorkspaceView({
 
       {/* Top Rectilinear Workspace Toolbar */}
       <Rail side="top" as="header" className="cia-ws-topbar">
-        <div className="cia-ws-topbar-group">
-          <Button size="sm" variant="ghost" onClick={onBackToOverview} title="Return to Page Overview">
+        <div className="cia-ws-topbar-group cia-ws-topbar-left">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onBackToOverview}
+            aria-label="Back to Overview"
+            title="Return to Page Overview"
+          >
             <ArrowLeft size={12} strokeWidth={1.75} />
-            <span>Back to Overview</span>
+            <span className="cia-ws-back-label">Back to Overview</span>
           </Button>
-          <Divider orientation="vertical" style={{ height: 18 }} />
+          <span className="cia-ws-hide-phone">
+            <Divider orientation="vertical" style={{ height: 18 }} />
+          </span>
           <span className="cia-ws-title" title={notebook.title}>
             {notebook.title}
           </span>
@@ -2523,7 +2588,7 @@ export function StudyWorkspaceView({
             </Button>
           </div>
 
-          <div role="group" aria-label="Page layout mode" className="cia-ws-hide-phone" style={{ display: 'flex', gap: 2 }}>
+          <div role="group" aria-label="Page layout mode" className="cia-ws-layout-group">
             {(['continuous-vertical', 'single-page', 'two-page-spread'] as const).map((m) => (
               <Button
                 key={m}
@@ -2579,6 +2644,7 @@ export function StudyWorkspaceView({
             <Button
               size="sm"
               variant="ghost"
+              className="cia-ws-fit-btn"
               title="Fit active page width to viewport"
               onClick={() => {
                 userManuallyZoomedRef.current = false;
@@ -2659,7 +2725,7 @@ export function StudyWorkspaceView({
             <span>Focus: Pause GIFs</span>
           </Button>
 
-          <span className="cia-ws-hide-phone" style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+          <span className="cia-ws-undo-group">
             <Button
               size="sm"
               variant="ghost"
